@@ -1,0 +1,69 @@
+{
+  "version": "2.7.0",
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "bundle": {
+    "active": true,
+    "longDescription": "clashfast, based on Clash Verge Rev",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": [
+      "resources"
+    ],
+    "publisher": "clashfast",
+    "externalBin": [
+      "sidecar/wv-mihomo"
+    ],
+    "copyright": "GNU General Public License v3.0",
+    "category": "DeveloperTool",
+    "shortDescription": "clashfast",
+    "createUpdaterArtifacts": false
+  },
+  "build": {
+    "beforeBuildCommand": "pnpm run web:build",
+    "frontendDist": "../dist",
+    "beforeDevCommand": "pnpm run web:dev",
+    "devUrl": "http://localhost:3000/",
+    "removeUnusedCommands": true
+  },
+  "productName": "clashfast",
+  "identifier": "app.wayline.verge",
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "wayline-verge"
+        ]
+      }
+    },
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZCQ0I0NjY5QUY2OUExN0MKUldSOG9XbXZhVWJMK3hvVXg2NkVlTkMwd3g0QzEyNXRYWEdKTGdKKytlMzYyVWo2akx4VVF6emYK",
+      "endpoints": [
+        "https://github.com/lianguooo/clashfast/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true
+    }
+  },
+  "app": {
+    "security": {
+      "capabilities": [
+        "desktop-capability",
+        "migrated"
+      ],
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [
+            "**"
+          ],
+          "requireLiteralLeadingDot": false
+        }
+      },
+      "csp": null
+    }
+  }
+}

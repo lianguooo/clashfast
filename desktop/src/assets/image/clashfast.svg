@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="45" y1="19" x2="204" y2="238" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#29B9FF"/>
+      <stop offset=".48" stop-color="#087AFF"/>
+      <stop offset="1" stop-color="#2440E7"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="128" y1="20" x2="128" y2="231" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E4F8FF" stop-opacity=".58"/>
+      <stop offset=".55" stop-color="#D5F4FF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#1425C3" stop-opacity=".64"/>
+    </linearGradient>
+    <linearGradient id="ice" x1="178" y1="105" x2="120" y2="187" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B7FFFE"/><stop offset="1" stop-color="#24DCFA"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" stroke="url(#edge)" stroke-width="2" d="M128 21C175 21 198 21 216.5 39.5S235 81 235 128s0 70-18.5 88.5S175 235 128 235s-70 0-88.5-18.5S21 175 21 128s0-70 18.5-88.5S81 21 128 21Z"/>
+  <g transform="skewX(-10) translate(22 0)">
+    <path fill="#FFF" d="M186 62c4 0 5 3 2.5 6L165 94H126c-22 0-39 16-39 36s15 34 34 34h15l-26 31c-34-4-56-30-56-64 0-38 32-69 73-69h59Z"/>
+    <path fill="url(#ice)" d="M199 103c4 0 5 4 2 7l-80 88c-2 2-6 0-4-4l28-54h-35c-4 0-5-3-2-6l28-31h63Z"/>
+  </g>
+</svg>

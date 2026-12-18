@@ -1,0 +1,5 @@
+f0c328376bd5ae0ef3b0eb19ac1f343c24a9abfe7bc1008d3b2f6ef3573d04d1  packaging/enableLoopback.exe
+f539e23a2dfedeecfafe85b188fe22e647352dd3760f469d709f3ce2e7f2ea8e  desktop/src-tauri/resources/ASN.mmdb
+5f1f154a7e42033876932006ecec6439569d021de000c7e00a6d32a7b7514cd9  desktop/src-tauri/resources/Country.mmdb
+ccffaf79d3d76e0474ebdf5c9abc33cd6912f68a22898abddf32c8c063f0eeef  desktop/src-tauri/resources/geoip.dat
+4bcc438ebd2a3508b99279bb384add33247c9138b20d88dc79aac8bdd0fb5ab9  desktop/src-tauri/resources/geosite.dat

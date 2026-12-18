@@ -1,0 +1,28 @@
+# Synthetic parser fixture. Never use as a live node.
+mode: rule
+find-process-mode: strict
+tun: {enable: false}
+proxies:
+  - name: Example
+    type: vless
+    server: 192.0.2.17
+    port: 443
+    network: tcp
+    uuid: 00000000-0000-4000-a000-000000000000
+    tls: true
+    flow: xtls-rprx-vision
+    client-fingerprint: chrome
+    servername: example.invalid
+    reality-opts:
+      public-key: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8
+      short-id: '01020304'
+    wayline-warm: true
+listeners:
+  - {name: 'wv:fixed:Example', type: socks, listen: 127.0.0.1, port: 19641, users: [], udp: false, proxy: Example}
+  - {name: 'wv:smart:Example', type: socks, listen: 127.0.0.1, port: 29641, users: [], udp: false, proxy: Example}
+  - {name: 'wv:system', type: socks, listen: 127.0.0.1, port: 19640, users: [], udp: false}
+rules:
+  - 'AND,((IN-TYPE,TUN),(PROCESS-PATH-REGEX,(?-i)\A/Applications/Demo\x2eapp/)),Example'
+  - 'AND,((IN-TYPE,TUN),(PROCESS-PATH-REGEX,\AC\x3a\x5ctest\x2eexe\z)),REJECT'
+  - DOMAIN,example.invalid,REJECT
+  - MATCH,DIRECT

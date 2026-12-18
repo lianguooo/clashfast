@@ -1,0 +1,230 @@
+.layout {
+  --sidebar-width: clamp(182px, 18vw, 206px);
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  .layout-content {
+    /* New container for the flex layout */
+    display: flex;
+    flex: 1; /* Take remaining height */
+    overflow: hidden;
+
+    &__left {
+      flex: 0 0 var(--sidebar-width);
+      width: var(--sidebar-width);
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      background: var(--sidebar-color);
+      border-right: 1px solid var(--divider-color);
+      overflow: hidden;
+
+      .the-logo {
+        display: flex;
+        flex: 0 0 60px;
+        align-items: center;
+        gap: 8px;
+        padding: 0 10px 0 15px;
+
+        img {
+          width: 31px;
+          height: 31px;
+          pointer-events: none;
+        }
+
+        > span {
+          flex: 1;
+          pointer-events: none;
+          font-size: 19px;
+          font-weight: 750;
+          letter-spacing: -0.6px;
+        }
+      }
+
+      .the-menu {
+        flex: 1 1 0;
+        overflow-y: auto;
+        padding-top: 3px;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+          width: 0;
+          height: 0;
+        }
+      }
+
+      .the-traffic {
+        flex: 0 0 auto;
+        margin: 8px 12px 12px;
+        padding: 10px 14px;
+        border-radius: 18px;
+        background: var(--inset-color);
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    &__right {
+      position: relative;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 100%;
+
+      .the-bar {
+        height: 36px;
+        display: flex;
+        justify-content: end;
+        box-sizing: border-box;
+        z-index: 2;
+
+        .the-dragbar {
+          margin-top: 5px;
+          app-region: drag;
+        }
+      }
+
+      .the-content {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 1px;
+        bottom: 0px;
+      }
+    }
+  }
+}
+
+.window-resize-handles {
+  --resize-edge-size: 6px;
+  --resize-corner-size: 12px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+
+  .window-resize-handle {
+    position: absolute;
+    pointer-events: auto;
+    touch-action: none;
+
+    &--north,
+    &--south {
+      right: var(--resize-corner-size);
+      left: var(--resize-corner-size);
+      height: var(--resize-edge-size);
+      cursor: ns-resize;
+    }
+
+    &--north {
+      top: 0;
+    }
+
+    &--south {
+      bottom: 0;
+    }
+
+    &--east,
+    &--west {
+      top: var(--resize-corner-size);
+      bottom: var(--resize-corner-size);
+      width: var(--resize-edge-size);
+      cursor: ew-resize;
+    }
+
+    &--east {
+      right: 0;
+    }
+
+    &--west {
+      left: 0;
+    }
+
+    &--north-east,
+    &--north-west,
+    &--south-east,
+    &--south-west {
+      width: var(--resize-corner-size);
+      height: var(--resize-corner-size);
+    }
+
+    &--north-east,
+    &--south-west {
+      cursor: nesw-resize;
+    }
+
+    &--north-west,
+    &--south-east {
+      cursor: nwse-resize;
+    }
+
+    &--north-east,
+    &--north-west {
+      top: 0;
+    }
+
+    &--south-east,
+    &--south-west {
+      bottom: 0;
+    }
+
+    &--north-east,
+    &--south-east {
+      right: 0;
+    }
+
+    &--north-west,
+    &--south-west {
+      left: 0;
+    }
+  }
+}
+
+.layout .the_titlebar {
+  width: 100%;
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px;
+  box-sizing: border-box;
+  background: linear-gradient(to right, var(--sidebar-color) calc(var(--sidebar-width) - 1px),
+    var(--divider-color) calc(var(--sidebar-width) - 1px) var(--sidebar-width),
+    transparent var(--sidebar-width));
+
+  &-drag-region {
+    flex: 1 1 auto;
+  }
+}
+
+.macos.layout .the_titlebar-drag-region {
+  order: 1;
+}
+
+.layout.layout--nav-collapsed {
+  --sidebar-width: 68px;
+
+  .layout-content__left {
+    .the-traffic {
+      display: none;
+    }
+
+    .the-logo {
+      padding: 0;
+      justify-content: center;
+    }
+
+    .the-menu {
+      overflow-x: hidden;
+    }
+  }
+}
+
+@media (max-height: 595px) {
+  .layout-content__left .the-traffic {
+    margin-block: 5px;
+  }
+}

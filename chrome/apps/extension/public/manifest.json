@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "clashfastplugin",
+  "version": "2.7.0",
+  "description": "为每个 Chrome 个人资料单独选择全局代理、智能分流或跟随系统。clashfast 离线时拦截公网请求。",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnipIDVu6OcMTXw4i2TmFEdRNfMxCSim5PVDkkjh6P7TWF88kcP03JbLOyZO7SiSl3Z448HZFNsNToQPmSJwqX8tx6r077Q1rImjVfV064ZYyVmDs+ZwTKCK1xoB13q+Xnl0YFxalmDd1E7Ngu6lvTOqxDtI/KOKoOTvfOz7jmXhQMgIpC1wCGlpqN23aIGNYjqKXYgQxp2Zj3A6EN3pP/oKPhwRkb2/jnPhZ0j8yrEzwmKsKVlgh9k7gIqowIzolgy0pS2XSW35MCufr+e9Dx7Pd+J14Q5XLRmhohg6ybBpJ9SlKQI8Koy9/o7vEJsV3m7N8IkZ26WkY8y63DTXbzQIDAQAB",
+  "incognito": "not_allowed",
+  "permissions": [
+    "proxy",
+    "storage",
+    "nativeMessaging",
+    "privacy",
+    "alarms",
+    "declarativeNetRequest"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/vless-16.png",
+      "24": "icons/vless-24.png",
+      "32": "icons/vless-32.png",
+      "48": "icons/vless-48.png"
+    },
+    "default_title": "clashfastplugin"
+  },
+  "options_page": "options.html",
+  "icons": {
+    "16": "icons/vless-16.png",
+    "24": "icons/vless-24.png",
+    "32": "icons/vless-32.png",
+    "48": "icons/vless-48.png",
+    "128": "icons/vless-128.png"
+  },
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "guard",
+        "enabled": true,
+        "path": "guard.json"
+      }
+    ]
+  }
+}
