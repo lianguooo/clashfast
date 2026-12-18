@@ -94,3 +94,34 @@ func TestWaylineLazyPool(t *testing.T) {
 		}
 	}
 }
+
+func TestWaylinePreconnectNodeDoesNotActivateOrRetainAdapter(t *testing.T) {
+	opt := VlessOption{Warm: true, TLS: true, Flow: "xtls-rprx-vision", Server: "1.1.1.1", Network: "tcp"}
+	v := &Vless{Base: &Base{name: "fixture"}, option: &opt, realityConfig: &tlsC.RealityConfig{}}
+	owner := NewAutoCloseProxyAdapter(v)
+	defer owner.Close()
+	if PreconnectNode(owner) != v || PreconnectNode(v) != v || PreconnectNode(nil) != nil || PreconnectNode(NewDirect()) != nil {
+		t.Fatal("expected only the compatible VLESS adapter")
+	}
+	capacity, rows := SnapshotPreconnect([]*Vless{PreconnectNode(owner)})
+	if capacity != 300 || len(rows) != 1 || rows[0] != (PreconnectStats{}) || v.warm.Load() != nil {
+		t.Fatal("listing created speculative work", rows)
+	}
+	opt.DialerProxy = "hop"
+	if PreconnectNode(owner) != nil {
+		t.Fatal("multi-hop exit exposed as compatible")
+	}
+	opt.DialerProxy = ""
+	p := v.warmPool(&C.Metadata{NetWork: C.TCP, Type: C.SOCKS5, SrcIP: netip.MustParseAddr("127.0.0.1"), SrcPort: 9090})
+	if p == nil {
+		t.Fatal("snapshot disabled future activation")
+	}
+	p.hits.Add(8)
+	_, rows = SnapshotPreconnect([]*Vless{PreconnectNode(owner)})
+	if rows[0].Hits != 8 {
+		t.Fatal("wrapped adapter lost counters")
+	}
+	if err := owner.Close(); err != nil || !p.closed || v.warm.Load() != nil {
+		t.Fatal("owner failed to retire pool", err)
+	}
+}

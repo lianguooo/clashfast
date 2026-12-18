@@ -14,11 +14,12 @@ $base = [Environment]::GetFolderPath('LocalApplicationData')
 if (-not [IO.Path]::IsPathRooted($base)) { throw 'Local app data directory unavailable.' }
 $root = Join-Path $base $hostName
 $app = Join-Path $root 'clashfastplugin'
-$program = Join-Path $root 'wv-host.exe'
+$program = Join-Path $root 'clashfast-host.exe'
+$previous = Join-Path $root 'wv-host.exe'
 $manifest = Join-Path $root "$hostName.json"
 $receipt = Join-Path $root '.clashfastplugin-v1'
 $lockPath = Join-Path $root '.clashfastplugin.lock'
-$source = Join-Path $PSScriptRoot 'wv-host.exe'
+$source = Join-Path $PSScriptRoot 'clashfast-host.exe'
 $extension = Join-Path $PSScriptRoot 'extension'
 # Published standalone Windows host, preceding the managed installation.
 $legacy = 'e539b3e439321d8a57f5d37b758515a2db5747ce0683dbaab21a6c40bbbae364'
@@ -76,14 +77,15 @@ function Get-ExtensionDigest([string]$Path) {
     $lines.Sort([StringComparer]::Ordinal)
     return Get-ByteDigest ($utf8.GetBytes(($lines -join "`n")))
 }
-function Get-HostDescription([string]$Path) {
+function Get-HostConfig([string]$Path, [switch]$AllowPrevious) {
     $config = [IO.File]::ReadAllText($Path) | ConvertFrom-Json
-    if ($config.name -cne $hostName -or $config.type -cne 'stdio' -or $config.path -ne $program -or
+    if ($config.name -cne $hostName -or $config.type -cne 'stdio' -or $config.path -isnot [string] -or
+        ($config.path -ne $program -and (-not $AllowPrevious -or $config.path -ne $previous)) -or
         $config.allowed_origins -isnot [array] -or $config.allowed_origins.Length -ne 1 -or
         $config.allowed_origins[0] -cne $origin -or @($config.PSObject.Properties).Count -ne 5) {
         throw 'Unrelated host registration found. Existing files preserved.'
     }
-    return $config.description
+    return $config
 }
 function Get-Registration {
     $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regPath)
@@ -137,10 +139,23 @@ while ($true) {
 }
 try {
     Assert-Location $app $true
-    foreach ($file in @($receipt,$manifest,$program)) { Assert-Location $file $false }
+    foreach ($file in @($receipt,$manifest,$program,$previous)) { Assert-Location $file $false }
     $registered = Get-Registration
-    $oldTitle = if ([IO.File]::Exists($manifest)) { Get-HostDescription $manifest } else { '' }
-    $oldHost = if ([IO.File]::Exists($program)) { Get-Digest $program } else { 'none' }
+    # Receipt v1 identifies only one binary. A second file is never implicitly ours.
+    $installed = $program
+    $oldTitle = ''
+    if ([IO.File]::Exists($manifest)) {
+        $prior = Get-HostConfig $manifest -AllowPrevious
+        $oldTitle = $prior.description
+        if ($prior.path -eq $previous) { $installed = $previous }
+    } elseif ([IO.File]::Exists($previous)) {
+        $installed = $previous
+    }
+    $migrate = $installed -eq $previous
+    if ($migrate -and [IO.File]::Exists($program)) {
+        throw 'Migration target already occupied. Both files preserved.'
+    }
+    $oldHost = if ([IO.File]::Exists($installed)) { Get-Digest $installed } else { 'none' }
     $oldApp = if ([IO.Directory]::Exists($app)) { Get-ExtensionDigest $app } else { 'none' }
     if ([IO.File]::Exists($receipt)) {
         $saved = [IO.File]::ReadAllText($receipt)
@@ -151,7 +166,7 @@ try {
             ($oldApp -ne 'none' -and $oldApp -cne $Matches[2])) {
             throw 'Managed installation was modified. Files preserved.'
         }
-    } elseif ($oldHost -notin @('none',$legacy) -or $oldApp -ne 'none') {
+    } elseif (($oldHost -ne 'none' -and (-not $migrate -or $oldHost -ne $legacy)) -or $oldApp -ne 'none') {
         throw 'Unrecognized installation. Files preserved.'
     }
     if (-not $Uninstall) {
@@ -159,7 +174,7 @@ try {
         Assert-Location $source $false
         $newHost = Get-Digest $source
         $newApp = Get-ExtensionDigest $extension
-        if ($newHost -eq $oldHost -and $newApp -eq $oldApp -and $oldTitle -ceq 'clashfastplugin' -and $registered) {
+        if (-not $migrate -and $newHost -eq $oldHost -and $newApp -eq $oldApp -and $oldTitle -ceq 'clashfastplugin' -and $registered) {
             Write-Output $app
             return
         }
@@ -171,7 +186,7 @@ try {
     $createdValue = $false
     try {
         if ($Uninstall) {
-            foreach ($item in @($manifest,$receipt,$app,$program)) { Install-Item $item '' }
+            foreach ($item in @($manifest,$receipt,$app,$installed)) { Install-Item $item '' }
             if ($registered) {
                 $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regPath,$true)
                 try {
@@ -182,8 +197,8 @@ try {
             Write-Output 'Removed clashfastplugin integration. Remove the extension in chrome://extensions.'
             return
         }
-        if ($newHost -ne $oldHost) {
-            $candidate = Join-Path $stage 'wv-host.exe'
+        if ($migrate -or $newHost -ne $oldHost) {
+            $candidate = Join-Path $stage 'clashfast-host.exe'
             [IO.File]::Copy($source,$candidate)
             if ((Get-Digest $candidate) -ne $newHost) { throw 'Host copy failed.' }
             Install-Item $program $candidate
@@ -199,11 +214,11 @@ try {
             [IO.File]::WriteAllText($candidate,"clashfastplugin-v1 $newHost $newApp",$utf8)
             Install-Item $receipt $candidate
         }
-        if ($oldTitle -cne 'clashfastplugin') {
+        if ($migrate -or $oldTitle -cne 'clashfastplugin') {
             $config = @{name=$hostName; description='clashfastplugin'; type='stdio'; path=$program; allowed_origins=@($origin)}
             $candidate = Join-Path $stage 'manifest.json'
             [IO.File]::WriteAllText($candidate,($config | ConvertTo-Json),$utf8)
-            $null = Get-HostDescription $candidate
+            $null = Get-HostConfig $candidate
             Install-Item $manifest $candidate
         }
         if (-not $registered) {
@@ -212,6 +227,14 @@ try {
             $createdValue = $true
         }
         if ((Get-Registration) -ne $manifest) { throw 'Registration not confirmed.' }
+        $null = Get-HostConfig $manifest
+        # If Chrome still holds the previous executable, a failed move rolls
+        # back the new registration and leaves the old application usable.
+        if ($migrate -and $oldHost -ne 'none') {
+            Assert-Location $previous $false
+            if ((Get-Digest $previous) -ne $oldHost) { throw 'Previous host changed.' }
+            Install-Item $previous ''
+        }
         Write-Output $app
     } catch {
         $clean = $false

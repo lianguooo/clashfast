@@ -115,6 +115,7 @@ func ApplyConfig(cfg *config.Config, force bool) {
 	loadProvider(cfg.Providers)
 	updateProfile(cfg)
 	loadProvider(cfg.RuleProviders)
+	poolCatalog = nil
 	browser.reload()
 	runtime.GC()
 	tunnel.OnRunning()

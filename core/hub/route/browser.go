@@ -75,3 +75,19 @@ func browserBind(w http.ResponseWriter, r *http.Request) {
 	}
 	render.JSON(w, r, executor.BindBrowser(input))
 }
+
+func poolStats(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if r.URL.RawQuery != "" || r.ContentLength != 0 {
+		render.Status(r, http.StatusBadRequest)
+		render.JSON(w, r, ErrBadRequest)
+		return
+	}
+	stats, ok := executor.PoolStats()
+	if !ok {
+		render.Status(r, http.StatusServiceUnavailable)
+		render.JSON(w, r, render.M{"message": "pool unavailable"})
+		return
+	}
+	render.JSON(w, r, stats)
+}

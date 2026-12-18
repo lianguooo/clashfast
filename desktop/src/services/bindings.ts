@@ -9,6 +9,8 @@ export const commands = {
   getAppUptime: () => __TAURI_INVOKE<number>('get_app_uptime'),
   exportDiagnosticInfo: () => __TAURI_INVOKE<null>('export_diagnostic_info'),
   waylineLoad: () => __TAURI_INVOKE<string>('wayline_load'),
+  clashfastPoolStats: () =>
+    __TAURI_INVOKE<PreconnectStats>('clashfast_pool_stats'),
   waylineSave: (input: string) =>
     __TAURI_INVOKE<string>('wayline_save', { input }),
   probeListener: (request: ListenerProbe) =>
@@ -684,6 +686,26 @@ export type PlatformVergeFields_Serialize = {
   verge_tproxy_port?: number | null
   verge_tproxy_enabled?: boolean | null
   enable_tray_speed?: boolean | null
+}
+
+export type PreconnectNodeStats = {
+  id: string
+  name: string
+  source: string
+  ready: number
+  dialing: number
+  hits: number
+  misses: number
+}
+
+export type PreconnectStats = {
+  version: number
+  capacity: number
+  ready: number
+  dialing: number
+  hits: number
+  misses: number
+  nodes: PreconnectNodeStats[]
 }
 
 export type PrfExtra = {

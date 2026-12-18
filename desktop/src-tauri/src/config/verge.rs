@@ -232,7 +232,7 @@ pub struct IVergeTheme {
 }
 
 impl IVerge {
-    pub const VALID_CLASH_CORES: &'static [&'static str] = &["wv-mihomo"];
+    pub const VALID_CLASH_CORES: &'static [&'static str] = &[clash_verge_service_ipc::CORE_BINARY];
 
     pub async fn validate_and_fix_config() -> Result<()> {
         let config_path = dirs::verge_path()?;
@@ -241,31 +241,10 @@ impl IVerge {
             Err(_) => Self::template(),
         };
 
-        let mut needs_fix = false;
-
-        if let Some(ref core) = config.clash_core {
-            let core_str = core.trim();
-            if core_str.is_empty() || !Self::VALID_CLASH_CORES.contains(&core_str) {
-                logging!(
-                    warn,
-                    Type::Config,
-                    "启动时发现无效的clash_core配置: '{}', 将自动修正为 'wv-mihomo'",
-                    core
-                );
-                config.clash_core = Some("wv-mihomo".into());
-                needs_fix = true;
-            }
-        } else {
-            logging!(
-                info,
-                Type::Config,
-                "启动时发现未配置clash_core, 将设置为默认值 'wv-mihomo'"
-            );
-            config.clash_core = Some("wv-mihomo".into());
-            needs_fix = true;
-        }
-
-        if needs_fix {
+        // A legacy selection is still a valid preference. Do not rewrite
+        // unrelated settings or the user's original file to rename a binary.
+        if !Self::is_known_core(config.clash_core.as_deref()) {
+            config.clash_core = Some(clash_verge_service_ipc::CORE_BINARY.into());
             logging!(debug, Type::Config, "正在保存修正后的配置文件...");
             help::save_yaml(&config_path, &config, Some("# clashfast Config")).await?;
             logging!(info, Type::Config, "配置文件修正完成，需要重新加载配置");
@@ -293,8 +272,14 @@ impl IVerge {
         config_draft.apply();
     }
 
+    fn is_known_core(name: Option<&str>) -> bool {
+        matches!(name, Some("wv-mihomo" | clash_verge_service_ipc::CORE_BINARY))
+    }
+
+    // Only the bundled core can be started. Never turn a persisted name
+    // (including the pre-2.8.1 alias) into an executable path.
     pub fn get_valid_clash_core(&self) -> String {
-        self.clash_core.clone().unwrap_or_else(|| "wv-mihomo".into())
+        clash_verge_service_ipc::CORE_BINARY.into()
     }
 
     pub async fn new() -> Self {
@@ -324,7 +309,7 @@ impl IVerge {
         Self {
             app_log_max_size: Some(128),
             app_log_max_count: Some(8),
-            clash_core: Some("wv-mihomo".into()),
+            clash_core: Some(clash_verge_service_ipc::CORE_BINARY.into()),
             language: Some(clash_verge_i18n::system_language().into()),
             theme_mode: Some("system".into()),
             #[cfg(not(target_os = "windows"))]
@@ -500,6 +485,29 @@ impl IVerge {
             }
         } else {
             LevelFilter::Info
+        }
+    }
+}
+
+#[cfg(test)]
+mod clashfast_core_tests {
+    use super::IVerge;
+
+    #[test]
+    fn resolves_legacy_preference_without_trusting_configured_paths() {
+        for (name, recognized) in [
+            (Some("wv-mihomo"), true),
+            (Some("clashfast-core"), true),
+            (Some("../other-program"), false),
+            (None, false),
+        ] {
+            let config = IVerge {
+                clash_core: name.map(Into::into),
+                ..Default::default()
+            };
+            assert_eq!(IVerge::is_known_core(name), recognized);
+            assert_eq!(config.get_valid_clash_core(), "clashfast-core");
+            assert_eq!(config.clash_core.as_deref(), name);
         }
     }
 }

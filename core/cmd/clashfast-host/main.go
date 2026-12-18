@@ -1,4 +1,4 @@
-// wv-host answers a single Chrome sendNativeMessage call. Never proxy arbitrary
+// clashfast-host answers a single Chrome sendNativeMessage call. Never proxy arbitrary
 // controller requests. In particular, no URL or IPC path comes from Chrome.
 package main
 

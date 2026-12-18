@@ -23,7 +23,7 @@ OUTPUT = ROOT / 'release' / VERSION
 OUTPUT.mkdir(parents=True, exist_ok=True)
 PREFIX = f'clashfast-{VERSION}'
 WIN = 'x86_64-pc-windows-msvc'
-SERVICES = ('wv-service', 'wv-service-install', 'wv-service-uninstall')
+SERVICES = ('clashfast-service', 'clashfast-service-install', 'clashfast-service-uninstall')
 TAURI = ROOT / 'desktop/src-tauri'
 DATA = ('ASN.mmdb','Country.mmdb','geosite.dat','geoip.dat')
 
@@ -70,7 +70,7 @@ def assemble(root,mac):
     shutil.copytree('licenses',assets/'licenses',ignore=shutil.ignore_patterns('.DS_Store'))
     copy('README.md',assets/'使用说明.md')
     suffix='' if mac else '.exe'
-    host=copy('packaging/bin/wv-host'+suffix,browser/('wv-host'+suffix),True)
+    host=copy('packaging/bin/clashfast-host'+suffix,browser/('clashfast-host'+suffix),True)
     for action in ['install','uninstall']:
         name=action+('.command' if mac else '.ps1')
         copy('chrome/install/'+name,browser/name,True)
@@ -104,11 +104,11 @@ def assemble(root,mac):
         copy('packaging/enableLoopback.exe',resources/'enableLoopback.exe',True)
     for data in DATA:
         copy(TAURI/'resources'/data,resources/data)
-    core=copy(TAURI/'sidecar'/('wv-mihomo-'+platform+suffix),binaries/('wv-mihomo'+suffix),True)
+    core=copy(TAURI/'sidecar'/('clashfast-core-'+platform+suffix),binaries/('clashfast-core'+suffix),True)
     helpers=[copy(service_dir/(s+suffix),resources/(s+suffix),True) for s in SERVICES]
-    assert b'wayline_save' in main.read_bytes() and b'wayline_load' in main.read_bytes(), 'stale desktop'
+    assert b'wayline_save' in main.read_bytes() and b'wayline_load' in main.read_bytes() and b'clashfast_pool_stats' in main.read_bytes(), 'stale desktop'
     core_bytes=core.read_bytes()
-    assert all(token in core_bytes for token in [b'/wayline/nodesV3', b'/wayline/bindV3', b'v1.19.35-clashfast.2']), 'stale core'
+    assert all(token in core_bytes for token in [b'/wayline/nodesV3', b'/wayline/bindV3', b'/wayline/poolV1', b'v1.19.35-clashfast.3']), 'stale core'
     if mac:
         for binary in [host,core,*helpers,main]:
             run('lipo',binary,'-verify_arch','arm64')

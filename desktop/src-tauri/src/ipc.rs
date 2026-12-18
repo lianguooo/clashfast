@@ -8,6 +8,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             tauri_plugin_clash_verge_sysinfo::commands::get_app_uptime,
             tauri_plugin_clash_verge_sysinfo::commands::export_diagnostic_info::<tauri::Wry>,
             cmd::wayline_load,
+            cmd::clashfast_pool_stats,
             cmd::wayline_save,
             cmd::probe_listener,
             cmd::save_proxy_ports,

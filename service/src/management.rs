@@ -165,11 +165,7 @@ impl PreparedCores {
         };
         for core in cores {
             anyhow::ensure!(
-                [
-                    format!("wv-mihomo{}", std::env::consts::EXE_SUFFIX),
-                    format!("wv-mihomo-alpha{}", std::env::consts::EXE_SUFFIX)
-                ]
-                .contains(&core.name),
+                core.name == crate::core_file_name(),
                 "unsupported core name {}",
                 core.name
             );
@@ -261,7 +257,7 @@ pub fn prepare_install_if_requested() -> Result<bool> {
         }
     }
     let installer = std::env::current_exe()?;
-    let service = installer.with_file_name(format!("wv-service{}", std::env::consts::EXE_SUFFIX));
+    let service = installer.with_file_name(crate::service_file_name());
     let PreparedCores {
         staging,
         requirements,
@@ -464,7 +460,7 @@ mod tests {
                 service_sha256: "service digest".into(),
                 protocol: crate::ProtocolInfo::current(),
                 cores: vec![crate::CoreInspection {
-                    name: "wv-mihomo.exe".into(),
+                    name: crate::core_file_name(),
                     availability: crate::CoreAvailability::Rejected { reason: reason.into() },
                 }],
                 core_busy: true,
@@ -523,7 +519,7 @@ mod tests {
     #[test]
     fn preparation_attests_staged_bytes_before_elevation() -> Result<()> {
         let source = Staging::new()?;
-        let name = format!("wv-mihomo{}", std::env::consts::EXE_SUFFIX);
+        let name = crate::core_file_name();
         let path = source.0.join("core with spaces and 'quotes'");
         std::fs::write(&path, b"abc")?;
         let plan = PreparedCores::new(

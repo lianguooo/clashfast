@@ -304,10 +304,10 @@ fn require_no_unix_core_processes(processes: &str, include_service: bool) -> Res
     for process in processes.lines() {
         let executable = Path::new(process.trim());
         let name = executable.file_name().and_then(|name| name.to_str()).unwrap_or("");
-        if ["wv-mihomo", "wv-mihomo-alpha", "wv-mihomo-al"].contains(&name) {
+        if [crate::CORE_BINARY, "wv-mihomo", "wv-mihomo-alpha", "wv-mihomo-al"].contains(&name) {
             remaining_core.get_or_insert(name);
         }
-        if include_service && ["wv-service", "wv-service"].contains(&name) {
+        if include_service && [crate::SERVICE_BINARY, "wv-service"].contains(&name) {
             return Err(ResidualServiceError {
                 process: executable.to_path_buf(),
             }
@@ -558,9 +558,11 @@ mod tests {
 
     #[cfg(all(unix, feature = "client"))]
     #[test]
-    fn linux_truncated_alpha_core_blocks_fallback() {
+    fn current_and_legacy_cores_block_fallback() {
         for ipc_failed in [false, true] {
-            assert!(require_no_unix_core_processes("wv-mihomo-al", ipc_failed).is_err());
+            for name in ["clashfast-core", "wv-mihomo", "wv-mihomo-alpha", "wv-mihomo-al"] {
+                assert!(require_no_unix_core_processes(name, ipc_failed).is_err());
+            }
         }
     }
 
@@ -600,6 +602,8 @@ mod tests {
     #[test]
     fn any_residual_helper_blocks_the_fallback_repairably() -> Result<()> {
         for residual in [
+            "/Library/PrivilegedHelperTools/app.wayline.verge.service.bundle/Contents/MacOS/clashfast-service".into(),
+            "clashfast-service".into(),
             "/Library/PrivilegedHelperTools/app.wayline.verge.service.bundle/Contents/MacOS/wv-service".to_owned(),
             "wv-service".into(),
             "/tmp/wv-service".into(),
@@ -611,6 +615,7 @@ mod tests {
             );
         }
         for residual in [
+            "/Library/Application Support/wv-service/cores/clashfast-core".into(),
             "/tmp/wv-mihomo\nwv-service".to_owned(),
             "/Library/Application Support/wv-service/cores/wv-mihomo".to_owned(),
         ] {
@@ -620,6 +625,8 @@ mod tests {
             );
         }
         assert!(require_no_unix_core_processes("wv-service", false).is_ok());
+        assert!(require_no_unix_core_processes("clashfast-service", false).is_ok());
+        assert!(require_no_unix_core_processes("clashfast-service-install", true).is_ok());
         Ok(())
     }
 

@@ -541,7 +541,7 @@ mod windows_location {
             let sddl = reported_root();
             for path in [
                 r"C:\ProgramData",
-                r"C:\cores\wv-mihomo.exe",
+                r"C:\cores\clashfast-core.exe",
                 r"\\server\share\",
                 r"C:",
                 r"\",
@@ -596,27 +596,27 @@ mod tests {
     #[test]
     fn accepts_a_core_inside_the_applications_bundle() {
         assert!(is_trusted_macos_location(Path::new(
-            "/Applications/Clash Verge.app/Contents/MacOS/wv-mihomo"
+            "/Applications/Clash Verge.app/Contents/MacOS/clashfast-core"
         )));
     }
 
     #[test]
     fn rejects_the_user_writable_home_applications_directory() {
         assert!(!is_trusted_macos_location(Path::new(
-            "/Users/someone/Applications/Clash Verge.app/Contents/MacOS/wv-mihomo"
+            "/Users/someone/Applications/Clash Verge.app/Contents/MacOS/clashfast-core"
         )));
     }
 
     #[test]
     fn rejects_a_sibling_directory_that_merely_shares_the_prefix() {
         assert!(!is_trusted_macos_location(Path::new(
-            "/Applications-elsewhere/wv-mihomo"
+            "/Applications-elsewhere/clashfast-core"
         )));
     }
 
     #[test]
     fn rejects_an_arbitrary_writable_path() {
-        assert!(!is_trusted_macos_location(Path::new("/tmp/wv-mihomo")));
+        assert!(!is_trusted_macos_location(Path::new("/tmp/clashfast-core")));
     }
 }
 
@@ -627,12 +627,12 @@ mod production_gate_tests {
 
     #[test]
     fn the_production_gate_rejects_a_core_outside_applications() {
-        assert!(require_trusted_core_location(Path::new("/tmp/wv-mihomo")).is_err());
+        assert!(require_trusted_core_location(Path::new("/tmp/clashfast-core")).is_err());
         // Use a real root-owned path to exercise the production metadata check.
         assert!(require_trusted_core_location(Path::new("/Applications/Utilities")).is_ok());
         assert!(
             require_trusted_core_location(Path::new(
-                "/Applications/does-not-exist.app/Contents/MacOS/wv-mihomo"
+                "/Applications/does-not-exist.app/Contents/MacOS/clashfast-core"
             ))
             .is_err()
         );

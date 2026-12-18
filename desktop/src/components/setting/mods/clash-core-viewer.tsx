@@ -1,6 +1,4 @@
-import {
-  RestartAltRounded,
-} from '@mui/icons-material'
+import { RestartAltRounded } from '@mui/icons-material'
 import {
   Box,
   Button,
@@ -25,10 +23,11 @@ import { showNotice } from '@/services/notice-service'
 
 import { useSettingDialog } from '../settings-search-context'
 
+const CORE_ID = 'clashfast-core'
 const VALID_CORE = [
   {
     name: 'clashfast Mihomo',
-    core: 'wv-mihomo',
+    core: CORE_ID,
     chipKey: 'settings.modals.clashCore.variants.release',
   },
 ]
@@ -49,10 +48,12 @@ export function ClashCoreViewer({ ref }: { ref?: Ref<DialogRef> }) {
     close: () => setOpen(false),
   }))
 
-  const { clash_core = 'wv-mihomo' } = verge ?? {}
+  const configuredCore = verge?.clash_core
+  const selectedCore =
+    !configuredCore || configuredCore === 'wv-mihomo' ? CORE_ID : configuredCore
 
   const onCoreChange = useLockFn(async (core: string) => {
-    if (core === clash_core) return
+    if (core === selectedCore) return
 
     try {
       setChangingCore(core)
@@ -142,7 +143,7 @@ export function ClashCoreViewer({ ref }: { ref?: Ref<DialogRef> }) {
         {VALID_CORE.map((each) => (
           <ListItemButton
             key={each.core}
-            selected={each.core === clash_core}
+            selected={each.core === selectedCore}
             onClick={() => onCoreChange(each.core)}
             disabled={changingCore !== null || restarting}
           >

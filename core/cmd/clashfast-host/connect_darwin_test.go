@@ -10,7 +10,7 @@ import (
 )
 
 func TestPrivateUserSocket(t *testing.T) {
-	dir, err := os.MkdirTemp("/private/tmp", "wv-host-")
+	dir, err := os.MkdirTemp("/private/tmp", "clashfast-host-")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -53,13 +53,13 @@ python3 -B scripts/resources.py $scope
   cd core
   go test -mod=readonly -race -tags with_gvisor -run '^Test(Wayline|Browser)' -count=1 \
     ./adapter/outbound ./tunnel ./hub/executor ./hub/route ./rules ./listener
-  go test -mod=readonly -race ./cmd/wv-host
+  go test -mod=readonly -race ./cmd/clashfast-host
 )
 sh scripts/cores.sh $scope
 (
   cd service
   export CARGO_TARGET_DIR="$WK/auxbuild"
-  set -- --locked --release --features standalone,client --bin wv-service --bin wv-service-install --bin wv-service-uninstall
+  set -- --locked --release --features standalone,client --bin clashfast-service --bin clashfast-service-install --bin clashfast-service-uninstall
   cargo build "$@"
   [ "$scope" != --mac-only ] || exit 0
   export CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS${sep}-C${sep}target-feature=+crt-static"
@@ -70,11 +70,11 @@ sh scripts/cores.sh $scope
   pnpm install --frozen-lockfile --ignore-scripts --config.minimumReleaseAge=5760
   export PATH="$PWD/node_modules/.bin:$PATH"
   tsrs -p . --noEmit
-  vitest run wayline get-system
+  vitest run wayline get-system notice-manager clash-core-viewer
   vite build
   touch src-tauri/tauri.conf.json src-tauri/src/lib.rs
   export CARGO_TARGET_DIR="$WK/target"
-  cargo test --locked --release -p clash-verge --lib wayline
+  cargo test --locked --release -p clash-verge --lib -- wayline clashfast_core_tests core_occupancy_explanation core::runstate::probe
   cargo test --locked --release -p clash-verge --lib core::updater
   cargo build --locked --release -p clash-verge --bin clash-verge --example verify-update
   [ "$scope" != --mac-only ] || exit 0

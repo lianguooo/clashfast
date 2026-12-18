@@ -302,7 +302,7 @@ async fn start(owner: &OwnerCredentials, sequence: u8) -> Result<OwnerSessionPro
                 remote_providers: Vec::new(),
                 core_path: crate::service_paths()?
                     .core_dir()
-                    .join("wv-mihomo")
+                    .join(crate::core_file_name())
                     .to_string_lossy()
                     .into_owned(),
             },
@@ -385,7 +385,7 @@ async fn terminate_owned_core(owner: &OwnerCredentials) -> Result<u32> {
 }
 fn publish_fixture(name: &str) -> Result<()> {
     let source = std::env::current_dir()?.join("target/native-fixture/debug").join(name);
-    let core = crate::service_paths()?.core_dir().join("wv-mihomo");
+    let core = crate::service_paths()?.core_dir().join(crate::core_file_name());
     let staging = core.with_extension("staging");
     // macOS copyfile can preserve the runner's ownership even under sudo.
     // Publish fresh bytes with explicit ownership on the actual staging fd.

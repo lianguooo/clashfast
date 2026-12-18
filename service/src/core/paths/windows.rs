@@ -182,7 +182,8 @@ fn installed_state_root(executable: &Path) -> io::Result<PathBuf> {
         && !executable
             .components()
             .any(|component| matches!(component, std::path::Component::ParentDir))
-        && matches_name(executable, "wv-service.exe")
+        // Recovery may run before SCM has been repointed during a v6 upgrade.
+        && (matches_name(executable, &crate::service_file_name()) || matches_name(executable, "wv-service.exe"))
         && let Some(bin) = executable.parent()
         && matches_name(bin, "bin")
         && let Some(root) = bin.parent()
@@ -194,4 +195,17 @@ fn installed_state_root(executable: &Path) -> io::Result<PathBuf> {
         "registered executable {executable:?} does not use the installed {}/bin layout",
         crate::SERVICE_SLUG
     )))
+}
+
+#[cfg(all(test, feature = "standalone"))]
+#[test]
+fn registration_recovery_preserves_the_state_root_across_the_name_change() {
+    let root = Path::new(r"C:\ProgramData\wv-service");
+    let bin = root.join("bin");
+    for executable in ["wv-service.exe", "clashfast-service.exe", "CLASHFAST-SERVICE.EXE"] {
+        assert_eq!(installed_state_root(&bin.join(executable)).unwrap(), root);
+    }
+    assert!(installed_state_root(&bin.join("clashfast-core.exe")).is_err());
+    assert!(installed_state_root(&root.join("clashfast-service.exe")).is_err());
+    assert!(installed_state_root(Path::new(r"C:\ProgramData\other\bin\wv-service.exe")).is_err());
 }

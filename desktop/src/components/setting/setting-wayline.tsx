@@ -199,7 +199,7 @@ function WaylineDialog({
           ))}
         </Tabs>
         <DialogContent dividers sx={{ minHeight: 182 }}>
-          {tab === 'warm' && <WarmFields />}
+          {tab === 'warm' && <WarmFields key={profiles?.current} />}
           {tab === 'plugin' && <BrowserSetup />}
           {editingApps && loading && <LinearProgress aria-label="读取配置" />}
           {editingApps && !loading && !!error && (

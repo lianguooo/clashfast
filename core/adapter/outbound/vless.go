@@ -391,7 +391,7 @@ func (v *Vless) warmPool(m *C.Metadata) *sparePool {
 	}
 	v.warmOnce.Do(func() {
 		if v.eligibleForWarmPool() {
-			v.warm.Store(newSparePool(maxSpares))
+			v.warm.Store(newSparePool(maxTotal))
 		}
 	})
 	return v.warm.Load()

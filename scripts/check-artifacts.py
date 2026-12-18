@@ -29,9 +29,12 @@ def check(archive,folder):
         files=z.namelist()
         assert all(not n.startswith('/') and '..' not in Path(n).parts for n in files)
         assert not any(name.endswith(('chrome-v2.sock','.p12','.pfx','.key','.env','.mobileprovision')) for name in files)
+        legacy = {'wv-mihomo', 'wv-service', 'wv-service-install', 'wv-service-uninstall', 'wv-host'}
+        assert not any(Path(n).name.removesuffix('.exe') in legacy for n in files), 'legacy executable packaged'
         mac='macOS' in archive.name
         extension='/clashfastplugin/extension/'
         manifest=json.loads(z.read(next(n for n in files if n.endswith(extension+'manifest.json'))))
+        assert any(n.endswith('/clashfastplugin/clashfast-host' + ('' if mac else '.exe')) for n in files)
         assert manifest['name']=='clashfastplugin' and manifest['version']==version
         assert not any(r['enabled'] for r in manifest.get('declarative_net_request', {}).get('rule_resources', []))
         identity=chromium_id(manifest)
@@ -43,8 +46,8 @@ def check(archive,folder):
         worker=z.read(next(n for n in files if n.endswith(extension+'worker.js')))
         assert b'app.wayline.verge.chrome' in worker and b'nodesV3' in worker and b'bindV3' in worker and b'entriesV2' not in worker
         if not mac:
-            for suffix in ['clashfast.exe','wv-mihomo.exe','clashfastplugin/wv-host.exe','resources/wv-service.exe',
-                           'resources/wv-service-install.exe','resources/wv-service-uninstall.exe']:
+            for suffix in ['clashfast.exe','clashfast-core.exe','clashfastplugin/clashfast-host.exe','resources/clashfast-service.exe',
+                           'resources/clashfast-service-install.exe','resources/clashfast-service-uninstall.exe']:
                 data=z.read(next(n for n in files if n.endswith('/'+suffix)))
                 header=struct.unpack_from('<I',data,0x3c)[0]
                 assert data[header:header+6]==b'PE\0\0\x64\x86'
@@ -65,14 +68,14 @@ def check(archive,folder):
     assert b'wayline_save' in binary and b'wayline_load' in binary and b'update.hwdns.net' not in binary
     assert b'open_clashfast_plugin' in binary and b'check_clashfast_update' in binary
     assert b'https://github.com/lianguooo/clashfast/releases/latest/download/latest.json' in binary
-    core=contents/'MacOS/wv-mihomo'
-    assert b'v1.19.35-clashfast.2' in subprocess.check_output([core,'-v'])
+    core=contents/'MacOS/clashfast-core'
+    assert b'v1.19.35-clashfast.3' in subprocess.check_output([core,'-v'])
     run(core,'-t','-d',folder,'-f',ROOT/'tests/offline.yaml')
-    for name in ('wv-service','wv-service-install','wv-service-uninstall'):
+    for name in ('clashfast-service','clashfast-service-install','clashfast-service-uninstall'):
         exe=contents/'Resources/resources'/name
         assert os.access(exe,os.X_OK)
         run('codesign','--verify','--strict',exe)
-    host=root/'clashfastplugin/wv-host'
+    host=root/'clashfastplugin/clashfast-host'
     run('codesign','--verify','--strict',host)
     assert os.access(root/'clashfastplugin/install.command',os.X_OK)
     host_checks(host,'chrome-extension://'+identity+'/',folder)

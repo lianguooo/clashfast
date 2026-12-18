@@ -256,3 +256,19 @@ func TestWaylineBrowserFailsClosedOnCacheError(t *testing.T) {
 		t.Fatal("corrupt key accepted")
 	}
 }
+
+func TestWaylinePoolReadOnlySnapshot(t *testing.T) {
+	node := browserTestNode(t, "hidden", "never-return-this")
+	p := &browserProvider{nodes: []C.Proxy{node}, kind: P.HTTP, rev: 1}
+	providers := map[string]P.ProxyProvider{"test": p}
+	snapshot := newSnapshot([]byte("test"), nil, providers)
+	stats, ok := snapshot.poolStats(nil, providers)
+	encoded, err := json.Marshal(stats)
+	if !ok || err != nil || string(encoded) != `{"version":1,"capacity":300,"ready":0,"dialing":0,"hits":0,"misses":0,"nodes":[]}` {
+		t.Fatalf("empty stats: %s, %v", encoded, err)
+	}
+	p.rev++
+	if _, ok = snapshot.poolStats(nil, providers); ok {
+		t.Fatal("stale provider accepted")
+	}
+}

@@ -114,16 +114,9 @@ pub fn update_interval_migrated_path() -> Result<PathBuf> {
     Ok(app_home_dir()?.join(UPDATE_INTERVAL_MIGRATED))
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 pub fn service_path() -> Result<PathBuf> {
-    let res_dir = app_resources_dir()?;
-    Ok(res_dir.join("wv-service"))
-}
-
-#[cfg(windows)]
-pub fn service_path() -> Result<PathBuf> {
-    let res_dir = app_resources_dir()?;
-    Ok(res_dir.join("wv-service.exe"))
+    Ok(app_resources_dir()?.join(clash_verge_service_ipc::service_file_name()))
 }
 
 pub fn sidecar_log_dir() -> Result<PathBuf> {

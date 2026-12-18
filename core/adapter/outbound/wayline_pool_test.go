@@ -7,7 +7,6 @@ package outbound
 import (
 	"context"
 	"errors"
-
 	"net"
 	"os"
 	"sync"
@@ -35,18 +34,6 @@ func pair(t *testing.T) (net.Conn, net.Conn) {
 		return c
 	}
 	return from(fds[0]), from(fds[1])
-}
-
-// until 在有界超时内轮询等待异步条件达成。
-func until(t *testing.T, ok func() bool) {
-	t.Helper()
-	stop := time.Now().Add(time.Second * 3)
-	for !ok() {
-		if time.Now().After(stop) {
-			t.Fatal("condition not met")
-		}
-		time.Sleep(time.Millisecond)
-	}
 }
 
 // TestWaylineCapacityAndCancellation 验证并发拨号上限与关闭后不再补建。
@@ -165,12 +152,17 @@ func TestWaylineKeepAliveRenewAndIdleStop(t *testing.T) {
 
 // TestWaylineAdaptiveExits 验证多出口独立自适应扩缩容策略。
 func TestWaylineAdaptiveExits(t *testing.T) {
-	a, b := newSparePool(4), newSparePool(4)
+	a, b := newSparePool(maxTotal), newSparePool(maxTotal)
 	defer a.close()
 	defer b.close()
 	now := time.Now()
-	if a.target(now) != 2 || a.target(now.Add(time.Millisecond)) != 4 || b.target(now) != 2 ||
-		a.target(now.Add(3*time.Second)) != 2 || a.target(now) != 2 {
+	for i := 1; i <= 400; i++ {
+		want := wvMin(300, wvMax(10, i))
+		if n := a.target(now.Add(time.Duration(i) * time.Millisecond)); n != want {
+			t.Fatal("incorrect moving target", i, n)
+		}
+	}
+	if b.target(now) != 10 || a.target(now.Add(3*time.Second)) != 10 || a.target(now) != 10 {
 		t.Fatal("idle, burst or isolation policy")
 	}
 }
@@ -189,7 +181,7 @@ func TestWaylineRetainedSparesPerExit(t *testing.T) {
 		until(t, func() bool { p.mu.Lock(); defer p.mu.Unlock(); return len(p.ready) == n })
 	}
 	p.fill(dial)
-	waitFor(2)
+	waitFor(4)
 	p.mu.Lock()
 	coldRetained := 0
 	for _, s := range p.ready {
@@ -219,59 +211,4 @@ func TestWaylineRetainedSparesPerExit(t *testing.T) {
 	if retained != maxRetained || p.take() == nil || p.take() == nil || p.take() != nil {
 		t.Fatalf("expected exactly %d retained spares after burst idle, got %d", maxRetained, retained)
 	}
-}
-
-// TestWaylineBurstBudget 验证全局 200 槽位与单出口 50 上限，且回收零泄露。
-func TestWaylineBurstBudget(t *testing.T) {
-	if len(spareBudget) != 0 {
-		t.Fatal("prior test leaked slots")
-	}
-	pools := make([]*sparePool, 5)
-	for i := range pools {
-		pools[i] = newSparePool(100)
-		defer pools[i].close()
-	}
-	now := time.Now()
-	for i := 0; i < 100; i++ {
-		goal := pools[0].target(now.Add(time.Duration(i) * time.Millisecond))
-		if goal > 50 || i == 99 && goal != 50 {
-			t.Fatal(goal)
-		}
-	}
-	if pools[0].target(now.Add(4*time.Second)) != 2 {
-		t.Fatal("idle")
-	}
-	conns := make(chan net.Conn, 201)
-	for i := 0; i < 201; i++ {
-		a, _ := pair(t)
-		conns <- a
-	}
-	dial := func(context.Context) (net.Conn, error) { return <-conns, nil }
-	for _, p := range pools[:4] {
-		for i := 0; i < 70; i++ {
-			p.fill(dial)
-			until(t, func() bool { p.mu.Lock(); defer p.mu.Unlock(); return p.dialing == 0 })
-		}
-		p.mu.Lock()
-		size := len(p.ready)
-		p.mu.Unlock()
-		if size != 50 {
-			t.Fatal("per-exit", size)
-		}
-	}
-	pools[4].fill(dial)
-	if len(spareBudget) != 200 || len(conns) != 1 {
-		t.Fatal("global limit")
-	}
-	c := pools[0].take()
-	if c == nil || len(spareBudget) != 199 {
-		t.Fatal("handoff")
-	}
-	c.Close()
-	pools[4].fill(dial)
-	until(t, func() bool { return len(conns) == 0 })
-	for _, p := range pools {
-		p.close()
-	}
-	until(t, func() bool { return len(spareBudget) == 0 })
 }

@@ -10,6 +10,7 @@ mod shared;
 
 use anyhow::Error;
 use anyhow::{Context as _, bail};
+use clash_verge_service_ipc::{core_file_name, service_file_name};
 use sha2::{Digest as _, Sha256};
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use shared::run_command;
@@ -22,11 +23,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 fn bundled_service_binary() -> Result<PathBuf, Error> {
-    let source = std::env::current_exe()?.with_file_name(if cfg!(windows) {
-        "wv-service.exe"
-    } else {
-        "wv-service"
-    });
+    let source = std::env::current_exe()?.with_file_name(service_file_name());
     let metadata = std::fs::symlink_metadata(&source)
         .with_context(|| format!("failed to inspect bundled service binary {source:?}"))?;
     if !metadata.file_type().is_file() {
@@ -115,17 +112,6 @@ fn stage_binary(source: &Path, target: &Path) -> Result<PathBuf, Error> {
         return Err(error);
     }
     Ok(staged)
-}
-
-/// Allowlist for auto-staging; excludes other executables shipped beside the installer.
-const BUNDLED_CORE_NAMES: [&str; 2] = ["wv-mihomo", "wv-mihomo-alpha"];
-
-fn core_file_name(stem: &str) -> String {
-    if cfg!(windows) {
-        format!("{stem}.exe")
-    } else {
-        stem.to_owned()
-    }
 }
 
 fn validate_core_candidate(
@@ -363,7 +349,13 @@ fn allow_core_through_firewall(core: &Path) {
 fn allow_core_through_firewall(_core: &Path) {}
 
 fn prepare_requested_cores(requested: &mut [CoreInstallRequest]) -> Result<(), Error> {
+    if requested.len() > 1 {
+        bail!("only one clashfast core can be staged");
+    }
     for request in requested {
+        if request.name != std::ffi::OsStr::new(&core_file_name()) {
+            bail!("unsupported core name {:?}", request.name);
+        }
         // The destination name was fixed before resolving links in the source path.
         if request.sha256.is_none() {
             request.source =
@@ -391,13 +383,10 @@ fn install_service_cores(requested: &[CoreInstallRequest]) -> Result<(), Error> 
     if requested.is_empty() {
         return install_bundled_cores();
     }
-    // An explicit list replaces bundle discovery; omitted cores are left untouched.
-    // Publication is per file, so a later failure does not roll back earlier copies.
+    // An explicit core replaces bundle discovery.
     let cores = clash_verge_service_ipc::prepare_core_install_directory()?;
     sweep_core_bookkeeping_leftovers(&cores);
-    let installed = publish_requested_cores(&cores, requested).context(
-        "explicit core installation did not finish; earlier cores may already be installed; rerun the installer to complete installation",
-    )?;
+    let installed = publish_requested_cores(&cores, requested).context("explicit core installation did not finish")?;
     for installed in installed {
         println!("Installed core {}", installed.display());
         allow_core_through_firewall(&installed);
@@ -427,43 +416,35 @@ fn install_bundled_cores() -> Result<(), Error> {
 
     let cores = clash_verge_service_ipc::prepare_core_install_directory()?;
     sweep_core_bookkeeping_leftovers(&cores);
-    let mut seen: Vec<String> = Vec::new();
+    let name = core_file_name();
     for root in roots {
-        for stem in BUNDLED_CORE_NAMES {
-            let name = core_file_name(stem);
-            let candidate = root.join(&name);
-            if seen.contains(&name) || !candidate.is_file() {
+        let candidate = root.join(&name);
+        if !candidate.is_file() {
+            continue;
+        }
+        // Auto-staging requires a protected source; copy the canonical path that passed validation.
+        let source = match clash_verge_service_ipc::require_trusted_core_source(&candidate) {
+            Ok(canonical) => canonical,
+            Err(reason) => {
+                eprintln!(
+                    "Not auto-staging {}: {reason:#}. Stage it explicitly with --install-core <path> --sha256 <digest>.",
+                    candidate.display()
+                );
                 continue;
             }
-            seen.push(name.clone());
-            // Auto-staging requires a protected source; copy the canonical path that passed validation.
-            let source = match clash_verge_service_ipc::require_trusted_core_source(&candidate) {
-                Ok(canonical) => canonical,
-                Err(reason) => {
-                    eprintln!(
-                        "Not auto-staging {}: {reason:#}. Stage it explicitly with --install-core <path> --sha256 <digest>.",
-                        candidate.display()
-                    );
-                    continue;
-                }
-            };
-            match install_core(&source, &cores, std::ffi::OsStr::new(&name), None) {
-                Ok(installed) => println!("Installed core {}", installed.display()),
-                // A locked Windows core may prevent an update; retain an existing approved copy.
-                // Without that fallback, installation must fail.
-                Err(error) => {
-                    keep_existing_core(error, &cores.join(&name))?;
-                }
-            }
-            allow_core_through_firewall(&cores.join(&name));
+        };
+        match install_core(&source, &cores, std::ffi::OsStr::new(&name), None) {
+            Ok(installed) => println!("Installed core {}", installed.display()),
+            // A locked Windows core may prevent an update; retain an existing approved copy.
+            Err(error) => keep_existing_core(error, &cores.join(&name))?,
         }
+        allow_core_through_firewall(&cores.join(&name));
+        return Ok(());
     }
-    if seen.is_empty() {
-        eprintln!(
-            "No bundled core was found beside {}; stage one with --install-core before starting the core.",
-            installer.display()
-        );
-    }
+    eprintln!(
+        "No trusted bundled {name} was found beside {}; stage one with --install-core before starting the core.",
+        installer.display()
+    );
     Ok(())
 }
 
@@ -761,7 +742,7 @@ fn main() -> Result<(), Error> {
 
     std::fs::create_dir_all(&macos_path).map_err(|e| anyhow::anyhow!("Failed to create bundle directories: {}", e))?;
 
-    let target_binary_path = macos_path.join("wv-service");
+    let target_binary_path = macos_path.join(service_file_name());
     let staged = stage_binary(&service_binary_path, &target_binary_path)?;
 
     let info_plist_path = contents_path.join("Info.plist");
@@ -782,6 +763,7 @@ fn main() -> Result<(), Error> {
     );
     let info_plist_content = format!(
         include_str!("../../resources/info.plist.tmpl"),
+        executable = clash_verge_service_ipc::SERVICE_BINARY,
         display_name = clash_verge_service_ipc::SERVICE_DISPLAY_NAME,
         service_id = clash_verge_service_ipc::MACOS_SERVICE_ID,
     );
@@ -839,7 +821,7 @@ fn main() -> Result<(), Error> {
     let debug = options.debug;
     let source = bundled_service_binary()?;
     let install_dir = clash_verge_service_ipc::prepare_service_install_directory()?;
-    let target = install_dir.join("wv-service");
+    let target = install_dir.join(service_file_name());
     let staged = stage_binary(&source, &target)?;
     let unit_name = format!("{}.service", clash_verge_service_ipc::SERVICE_SLUG);
     let unit_path = PathBuf::from("/etc/systemd/system").join(&unit_name);
@@ -949,7 +931,7 @@ fn main() -> anyhow::Result<()> {
     }
     let source = bundled_service_binary()?;
     let install_dir = clash_verge_service_ipc::prepare_service_install_directory()?;
-    let target = install_dir.join("wv-service.exe");
+    let target = install_dir.join(service_file_name());
     let staged = stage_binary(&source, &target)?;
 
     let manager_access = ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE;
@@ -1106,7 +1088,7 @@ mod install_core_tests {
         let root = scratch("ensure payload")?;
         let source = root.join("bundled-service");
         let target = root.join("installed-service");
-        let core = root.join(super::core_file_name("wv-mihomo"));
+        let core = root.join(super::core_file_name());
         std::fs::write(&source, b"service")?;
         std::fs::write(&target, b"service")?;
         std::fs::write(&core, b"core")?;
@@ -1137,36 +1119,37 @@ mod install_core_tests {
     }
 
     #[test]
-    fn combined_install_publishes_both_attested_cores_from_a_writable_directory() -> anyhow::Result<()> {
+    fn combined_install_publishes_only_the_attested_clashfast_core() -> anyhow::Result<()> {
         let root = scratch("scoop install")?;
-        let stable = root.join(super::core_file_name("wv-mihomo"));
-        let alpha = root.join(super::core_file_name("wv-mihomo-alpha"));
-        std::fs::write(&stable, b"stable core")?;
-        std::fs::write(&alpha, b"alpha core")?;
-        let mut options = combined_options(&[stable, alpha])?;
+        let stable = root.join(super::core_file_name());
+        let legacy = root.join(format!("wv-mihomo{}", std::env::consts::EXE_SUFFIX));
+        std::fs::write(&stable, b"current core")?;
+        std::fs::write(&legacy, b"legacy core")?;
+        for unsupported in [vec![legacy.clone()], vec![stable.clone(), legacy]] {
+            let mut options = combined_options(&unsupported)?;
+            assert!(super::prepare_requested_cores(&mut options.cores).is_err());
+        }
+        let mut options = combined_options(&[stable])?;
         assert!(options.install_service);
         super::prepare_requested_cores(&mut options.cores)?;
         let installed = super::publish_requested_cores(&root.join("cores"), &options.cores)?;
-        assert_eq!(installed.len(), 2);
-        assert_eq!(std::fs::read(&installed[0])?, b"stable core");
-        assert_eq!(std::fs::read(&installed[1])?, b"alpha core");
+        assert_eq!(installed, [root.join("cores").join(super::core_file_name())]);
+        assert_eq!(std::fs::read(&installed[0])?, b"current core");
         std::fs::remove_dir_all(root)?;
         Ok(())
     }
 
     #[test]
-    fn combined_install_preflight_rejects_a_missing_or_mismatched_second_core() -> anyhow::Result<()> {
+    fn combined_install_preflight_rejects_a_missing_or_mismatched_core() -> anyhow::Result<()> {
         let root = scratch("preflight")?;
-        let stable = root.join(super::core_file_name("wv-mihomo"));
-        let alpha = root.join(super::core_file_name("wv-mihomo-alpha"));
-        std::fs::write(&stable, b"stable core")?;
-        std::fs::write(&alpha, b"alpha core")?;
-        let mut options = combined_options(&[stable, alpha.clone()])?;
-        std::fs::write(&alpha, b"changed alpha")?;
+        let core = root.join(super::core_file_name());
+        std::fs::write(&core, b"current core")?;
+        let mut options = combined_options(std::slice::from_ref(&core))?;
+        std::fs::write(&core, b"changed bytes")?;
         let error =
             super::prepare_requested_cores(&mut options.cores).expect_err("must reject before stopping the service");
         assert!(error.to_string().contains("attested sha256"), "got {error:#}");
-        std::fs::remove_file(alpha)?;
+        std::fs::remove_file(core)?;
         assert!(super::prepare_requested_cores(&mut options.cores).is_err());
         assert!(std::fs::read_dir(root.join("cores"))?.next().is_none());
         std::fs::remove_dir_all(root)?;
@@ -1176,7 +1159,7 @@ mod install_core_tests {
     #[test]
     fn explicit_core_failure_after_preflight_does_not_accept_the_previous_copy() -> anyhow::Result<()> {
         let root = scratch("changed-after-preflight")?;
-        let source = root.join(super::core_file_name("wv-mihomo"));
+        let source = root.join(super::core_file_name());
         let previous = root.join("cores").join(source.file_name().unwrap());
         std::fs::write(&source, b"new core")?;
         std::fs::write(&previous, b"old core")?;
@@ -1194,7 +1177,7 @@ mod install_core_tests {
     #[test]
     fn publishes_the_bytes_and_stamps_the_source_modified_time() -> anyhow::Result<()> {
         let root = scratch("stamp")?;
-        let source = root.join("wv-mihomo");
+        let source = root.join(super::core_file_name());
         std::fs::write(&source, b"core bytes")?;
         std::fs::OpenOptions::new()
             .write(true)
@@ -1221,7 +1204,7 @@ mod install_core_tests {
     #[test]
     fn a_wrong_attestation_publishes_nothing() -> anyhow::Result<()> {
         let root = scratch("attestation")?;
-        let source = root.join("wv-mihomo");
+        let source = root.join(super::core_file_name());
         std::fs::write(&source, b"core bytes")?;
 
         let error = install_core(
@@ -1244,7 +1227,7 @@ mod install_core_tests {
     #[test]
     fn an_unchanged_core_is_recognized_without_republishing() -> anyhow::Result<()> {
         let root = scratch("idempotent")?;
-        let source = root.join("wv-mihomo");
+        let source = root.join(super::core_file_name());
         std::fs::write(&source, b"core bytes")?;
         let cores = root.join("cores");
 
@@ -1282,7 +1265,7 @@ mod install_core_tests {
     #[test]
     fn a_core_named_like_a_bookkeeping_leftover_is_refused() -> anyhow::Result<()> {
         let root = scratch("bookkeeping-name")?;
-        for name in ["wv-mihomo.next", "wv-mihomo.old"] {
+        for name in ["clashfast-core.next", "clashfast-core.old"] {
             let source = root.join(name);
             std::fs::write(&source, b"core bytes")?;
 
@@ -1311,7 +1294,7 @@ mod core_install_argument_tests {
             [
                 "--install-service",
                 "--install-core",
-                "/dl/wv-mihomo",
+                "/dl/clashfast-core",
                 "--sha256",
                 &"ab".repeat(32),
             ]
@@ -1347,7 +1330,7 @@ mod core_install_argument_tests {
         let digest = "ab".repeat(32);
         let requests = parse(&[
             "--install-core",
-            "/dl/wv-mihomo",
+            "/dl/clashfast-core",
             "--sha256",
             &digest,
             "--install-core",
@@ -1355,7 +1338,7 @@ mod core_install_argument_tests {
         ])?;
 
         assert_eq!(requests.len(), 2);
-        assert_eq!(requests[0].source, std::path::Path::new("/dl/wv-mihomo"));
+        assert_eq!(requests[0].source, std::path::Path::new("/dl/clashfast-core"));
         assert_eq!(requests[0].sha256, Some([0xab; 32]));
         assert_eq!(requests[1].sha256, None);
         Ok(())

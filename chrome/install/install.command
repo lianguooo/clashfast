@@ -18,7 +18,9 @@ root="$support/$host"
 directory="$support/Google/Chrome/NativeMessagingHosts"
 registration="$directory/$host.json"
 app="$root/clashfastplugin"
-program="$root/wv-host"
+program="$root/clashfast-host"
+previous="$root/wv-host"
+source_host="$base/clashfast-host"
 receipt="$root/.clashfastplugin-v1"
 lock="$root/.clashfastplugin.lock"
 # Both previous standalone macOS bundles shipped this same signed host.
@@ -44,14 +46,14 @@ zmodload zsh/system
 zsystem flock -t 8 -f lock_fd "$lock" || fail '另一安装操作正在进行。'
 # The kernel drops the lock on exit. Never unlink it while another client waits.
 check_dir "$app"
-for f in "$program" "$receipt" "$registration"; do check_file "$f"; done
+for f in "$program" "$previous" "$receipt" "$registration"; do check_file "$f"; done
 read_key() { plutil -extract "$2" raw -o - "$1"; }
 check_registration() {
     local keys
     keys=$({ print -r -- '{"root":'; cat "$1"; print -r -- '}'; } |
         plutil -extract root raw -o - - | LC_ALL=C sort | paste -sd, -) || fail '注册清单格式无效。'
     [[ "$keys" == allowed_origins,description,name,path,type && $(read_key "$1" name) == "$host" && $(read_key "$1" type) == stdio &&
-       $(read_key "$1" path) == "$program" && $(read_key "$1" allowed_origins) == 1 &&
+       $(read_key "$1" path) == "$2" && $(read_key "$1" allowed_origins) == 1 &&
        $(read_key "$1" allowed_origins.0) == "$origin" ]] || fail '已有其他 Chrome 宿主注册，保留原文件。'
 }
 file_hash() { shasum -a 256 <"$1" | cut -d' ' -f1; }
@@ -84,11 +86,20 @@ tree_hash() (
 old_host=none
 old_app=none
 old_title=''
+# Receipt v1 covers exactly one host. Never infer ownership of a second
+# executable merely from its filename or replace an occupied migration target.
+installed="$program"
 if [[ -e "$registration" ]]; then
-    check_registration "$registration"
+    if [[ $(read_key "$registration" path) == "$previous" ]]; then installed="$previous"; fi
+    check_registration "$registration" "$installed"
     old_title=$(read_key "$registration" description)
+elif [[ -e "$previous" ]]; then
+    installed="$previous"
 fi
-if [[ -e "$program" ]]; then old_host=$(file_hash "$program"); fi
+if [[ "$installed" == "$previous" && -e "$program" ]]; then
+    fail '目标宿主已存在，保留两个文件。'
+fi
+if [[ -e "$installed" ]]; then old_host=$(file_hash "$installed"); fi
 if [[ -e "$app" ]]; then old_app=$(tree_hash "$app"); fi
 if [[ -e "$receipt" ]]; then
     saved=$(<"$receipt")
@@ -97,16 +108,16 @@ if [[ -e "$receipt" ]]; then
     [[ ( "$old_host" == none || "$old_host" == "$match[1]" ) &&
        ( "$old_app" == none || "$old_app" == "$match[2]" ) ]] || fail '已安装的组件发生变化，保留原文件。'
 else
-    [[ $old_host == none || $old_host == "$legacy" ]] || fail '保留未登记的宿主。'
+    [[ $old_host == none || ( "$installed" == "$previous" && $old_host == "$legacy" ) ]] || fail '保留未登记的宿主。'
     [[ $old_app == none ]] || fail '保留未登记的扩展目录。'
 fi
 
 if (( ! remove )); then
-    [[ ! -L "$base" && ! -L "$base/extension" && -d "$base/extension" && ! -L "$base/wv-host" && -x "$base/wv-host" ]] || fail '捆绑组件无效。'
-    codesign --verify --strict "$base/wv-host"
-    new_host=$(file_hash "$base/wv-host")
+    [[ ! -L "$base" && ! -L "$base/extension" && -d "$base/extension" && ! -L "$source_host" && -x "$source_host" ]] || fail '捆绑组件无效。'
+    codesign --verify --strict "$source_host"
+    new_host=$(file_hash "$source_host")
     new_app=$(tree_hash "$base/extension")
-    if [[ "$old_host" == "$new_host" && "$old_app" == "$new_app" && "$old_title" == clashfastplugin && -x "$program" ]]; then
+    if [[ "$installed" == "$program" && "$old_host" == "$new_host" && "$old_app" == "$new_app" && "$old_title" == clashfastplugin && -x "$program" ]]; then
         print -r -- "$app"
         exit 0
     fi
@@ -140,7 +151,7 @@ replace() {
     fi
 }
 if (( remove )); then
-    for dest in "$registration" "$receipt" "$app" "$program"; do
+    for dest in "$registration" "$receipt" "$app" "$installed"; do
         if [[ -e "$dest" ]]; then replace "$dest" "$stage/absent"; fi
     done
     committed=1
@@ -148,11 +159,11 @@ if (( remove )); then
     exit 0
 fi
 if [[ "$old_host" != "$new_host" || ! -x "$program" ]]; then
-    cp "$base/wv-host" "$stage/wv-host"
-    chmod 700 "$stage/wv-host"
-    codesign --verify --strict "$stage/wv-host"
-    [[ $(file_hash "$stage/wv-host") == "$new_host" ]] || fail '宿主文件复制失败。'
-    replace "$program" "$stage/wv-host"
+    cp "$source_host" "$stage/clashfast-host"
+    chmod 700 "$stage/clashfast-host"
+    codesign --verify --strict "$stage/clashfast-host"
+    [[ $(file_hash "$stage/clashfast-host") == "$new_host" ]] || fail '宿主文件复制失败。'
+    replace "$program" "$stage/clashfast-host"
 fi
 if [[ "$old_app" != "$new_app" ]]; then
     cp -R "$base/extension" "$stage/extension"
@@ -163,15 +174,22 @@ if [[ ! -e "$receipt" || "$old_host" != "$new_host" || "$old_app" != "$new_app" 
     print -r -- "clashfastplugin-v1 $new_host $new_app" >"$stage/receipt"
     replace "$receipt" "$stage/receipt"
 fi
-if [[ "$old_title" != clashfastplugin ]]; then
+if [[ "$installed" != "$program" || "$old_title" != clashfastplugin ]]; then
     mkdir -p "$directory"
     check_dir "$directory"
     print -r -- "{\"name\":\"$host\",\"description\":\"clashfastplugin\",\"type\":\"stdio\",\"allowed_origins\":[\"$origin\"]}" >"$stage/manifest.json"
     plutil -insert path -string "$program" "$stage/manifest.json"
     plutil -convert json "$stage/manifest.json"
-    check_registration "$stage/manifest.json"
+    check_registration "$stage/manifest.json" "$program"
     replace "$registration" "$stage/manifest.json"
 fi
-check_registration "$registration"
+check_registration "$registration" "$program"
+# Keep the previous binary until Chrome points to the verified new path.
+# Staging the removal last also restores it first if a later check fails.
+if [[ "$installed" == "$previous" && "$old_host" != none ]]; then
+    check_file "$previous"
+    [[ $(file_hash "$previous") == "$old_host" ]] || fail '旧宿主已变化，保留原文件。'
+    replace "$previous" "$stage/absent"
+fi
 committed=1
 print -r -- "$app"

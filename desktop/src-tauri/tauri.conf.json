@@ -1,5 +1,5 @@
 {
-  "version": "2.8.0",
+  "version": "2.8.1",
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "bundle": {
     "active": true,
@@ -16,7 +16,7 @@
     ],
     "publisher": "clashfast",
     "externalBin": [
-      "sidecar/wv-mihomo"
+      "sidecar/clashfast-core"
     ],
     "copyright": "GNU General Public License v3.0",
     "category": "DeveloperTool",

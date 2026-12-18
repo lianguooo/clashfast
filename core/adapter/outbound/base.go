@@ -423,3 +423,21 @@ func (p *autoCloseProxyAdapter) RetireWarmPool() {
 		v.retireWarmPool()
 	}
 }
+
+// PreconnectNode borrows a compatible direct VLESS exit for SnapshotPreconnect.
+// Leave the owning adapter and its finalizer intact. A caller working from
+// a temporary provider slice must keep that slice alive through the snapshot.
+func PreconnectNode(a C.ProxyAdapter) *Vless {
+	if wrapped, ok := a.(*autoCloseProxyAdapter); ok {
+		if wrapped == nil {
+			return nil
+		}
+		defer runtime.KeepAlive(wrapped)
+		a = wrapped.ProxyAdapter
+	}
+	v, ok := a.(*Vless)
+	if !ok || v == nil || v.option == nil || !v.eligibleForWarmPool() {
+		return nil
+	}
+	return v
+}

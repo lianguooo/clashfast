@@ -181,7 +181,7 @@ mod tests {
                         service_sha256: String::new(),
                         protocol: ProtocolInfo::current(),
                         cores: vec![CoreInspection {
-                            name: "wv-mihomo.exe".into(),
+                            name: "clashfast-core.exe".into(),
                             availability,
                         }],
                         core_busy: false,
@@ -202,7 +202,7 @@ mod tests {
                 assert_eq!(
                     result,
                     Ok(ServiceInstallOutcome::Sidecar {
-                        reason: format!("wv-mihomo.exe: {reason}")
+                        reason: format!("clashfast-core.exe: {reason}")
                     })
                 );
             } else {

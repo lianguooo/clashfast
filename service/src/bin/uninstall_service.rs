@@ -10,6 +10,23 @@ use anyhow::Error;
 use shared::run_command;
 use shared::{enter_repair_gate, run_maintenance_if_requested};
 
+// A repaired revision-6 service can leave its old, now inactive executable
+// in the same protected directory. Remove only these known names on uninstall.
+#[cfg(any(windows, target_os = "linux"))]
+fn remove_service_binaries() -> Result<(), Error> {
+    let root = clash_verge_service_ipc::prepare_service_install_directory()?;
+    for stem in [clash_verge_service_ipc::SERVICE_BINARY, "wv-service"] {
+        let target = root.join(format!("{stem}{}", std::env::consts::EXE_SUFFIX));
+        match std::fs::remove_file(&target) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => anyhow::bail!("Failed to remove service binary {target:?}: {error}"),
+        }
+        let _ = std::fs::remove_file(target.with_extension(clash_verge_service_ipc::CORE_DISPLACED_EXTENSION));
+    }
+    Ok(())
+}
+
 /// Removes approved cores after service deletion. Locked files are left for a later retry.
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 fn remove_installed_cores() {
@@ -173,13 +190,7 @@ fn main() -> Result<(), Error> {
 
         let _ = run_command("systemctl", &["daemon-reload"], debug);
     }
-    let target = clash_verge_service_ipc::prepare_service_install_directory()?.join("wv-service");
-    if target.exists() {
-        std::fs::remove_file(&target)
-            .map_err(|error| anyhow::anyhow!("Failed to remove service binary {target:?}: {error}"))?;
-    }
-    // A fallback publish may have displaced a locked service image aside; best-effort.
-    let _ = std::fs::remove_file(target.with_extension(clash_verge_service_ipc::CORE_DISPLACED_EXTENSION));
+    remove_service_binaries()?;
 
     if let Err(error) = shared::repair_active_owner_state() {
         eprintln!("Warning: failed to repair active owner state during uninstall: {error:#}");
@@ -260,13 +271,7 @@ fn main() -> anyhow::Result<()> {
         Err(error) if has_raw_error(&error, ERROR_SERVICE_DOES_NOT_EXIST) => {}
         Err(error) => return Err(error.into()),
     }
-    let target = clash_verge_service_ipc::prepare_service_install_directory()?.join("wv-service.exe");
-    if target.exists() {
-        std::fs::remove_file(&target)
-            .map_err(|error| anyhow::anyhow!("Failed to remove service binary {target:?}: {error}"))?;
-    }
-    // A fallback publish may have displaced a locked service image aside; best-effort.
-    let _ = std::fs::remove_file(target.with_extension(clash_verge_service_ipc::CORE_DISPLACED_EXTENSION));
+    remove_service_binaries()?;
     shared::repair_active_owner_state()?;
     remove_installed_cores();
     println!("Service uninstalled successfully. Resource cleanup warnings can be ignored.");

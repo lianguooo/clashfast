@@ -25,7 +25,21 @@ afterEach(() => {
   getSnapshotNotices().forEach(({ id }) => hideNotice(id))
 })
 
+let sidecarRevision = 0
+
 it.each([
+  [
+    'startup',
+    'process clashfast-core remains after IPC failure; refusing a second core',
+  ],
+  [
+    'restart',
+    'process clashfast-core (PID 123) is still running; refusing a second core',
+  ],
+  [
+    'sidecar',
+    'Service core rejected: permission denied; Sidecar fallback failed: process clashfast-core.exe (PID 123) is still running; refusing a second core',
+  ],
   [
     'startup',
     'process wv-mihomo remains after IPC failure; refusing a second core',
@@ -39,14 +53,14 @@ it.each([
     'Service core rejected: permission denied; Sidecar fallback failed: process wv-mihomo.exe (PID 123) is still running; refusing a second core',
   ],
 ])(
-  'explains an occupied core during %s and preserves diagnostics',
+  'explains an occupied core during %s and preserves diagnostics for %s',
   async (operation, detail) => {
     if (operation === 'startup') {
       showNotice.error('settings.feedback.errors.clash.startFailed', detail)
     } else if (operation === 'restart') {
       showNotice.error({ code: 'CORE_RESTART_FAILED', detail })
     } else {
-      syncSidecarFailure({ revision: 1, detail })
+      syncSidecarFailure({ revision: ++sidecarRevision, detail })
     }
     const i18n = createInstance()
     await i18n.init({
@@ -61,7 +75,7 @@ it.each([
     expect(html).toContain(detail)
     if (operation === 'sidecar') {
       expect(html).toContain('service-core-permissions')
-      expect(html).toContain('PID 123')
     }
+    if (detail.includes('(PID 123)')) expect(html).toContain('>PID 123<')
   },
 )

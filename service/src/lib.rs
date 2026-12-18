@@ -60,9 +60,11 @@ pub static IPC_AUTH_EXPECT: &str =
 
 pub static VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const PROTOCOL_EPOCH: u16 = 2;
-pub const PROTOCOL_REVISION: u16 = 6;
-pub const MIN_SUPPORTED_CLIENT_REVISION: u16 = 5;
-pub const MIN_REQUIRED_SERVICE_REVISION: u16 = 5;
+// Revision 7 changes the approved executable names on both ends. Keep the
+// existing registration and IPC channel so the GUI can detect and repair v6.
+pub const PROTOCOL_REVISION: u16 = 7;
+pub const MIN_SUPPORTED_CLIENT_REVISION: u16 = 7;
+pub const MIN_REQUIRED_SERVICE_REVISION: u16 = 7;
 /// Revision that introduced `/clash/stage-runtime`.
 /// This is a capability gate, not the minimum compatible service revision.
 pub const MIN_SERVICE_REVISION_FOR_RUNTIME_STAGING: u16 = 2;
@@ -70,3 +72,15 @@ pub const MIN_SERVICE_REVISION_FOR_RUNTIME_STAGING: u16 = 2;
 pub const MIN_SERVICE_REVISION_FOR_RUNTIME_FILE_READ: u16 = 3;
 /// Capability revision for reading core-updated geo databases through `/clash/runtime-file`.
 pub const MIN_SERVICE_REVISION_FOR_RUNTIME_GEO_READ: u16 = 6;
+
+/// Executable stems are independent of the service registration and IPC names.
+pub const CORE_BINARY: &str = "clashfast-core";
+pub const SERVICE_BINARY: &str = "clashfast-service";
+
+pub fn core_file_name() -> String {
+    format!("{CORE_BINARY}{}", std::env::consts::EXE_SUFFIX)
+}
+
+pub fn service_file_name() -> String {
+    format!("{SERVICE_BINARY}{}", std::env::consts::EXE_SUFFIX)
+}

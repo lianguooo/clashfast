@@ -71,7 +71,7 @@ const resolveNoticeMessage = (
   const detail = i18n.params?.message
   const existingCore =
     typeof detail === 'string'
-      ? /process wv-mihomo(?:-alpha|-al)?(?:\.exe)? (?:\(PID (\d+)\) is still running|remains after IPC failure); refusing a second core\s*$/.exec(
+      ? /process (?:clashfast-core|wv-mihomo(?:-alpha|-al)?)(?:\.exe)? (?:\(PID (\d+)\) is still running|remains after IPC failure); refusing a second core\s*$/.exec(
           detail,
         )
       : null

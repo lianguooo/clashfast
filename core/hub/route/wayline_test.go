@@ -69,3 +69,28 @@ func TestWaylineRejectMalformedBrowserRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestWaylinePoolLocalOnly(t *testing.T) {
+	local, public := localRouter(&Config{}), router(false, "", "", Cors{})
+	for _, tc := range []struct {
+		public        bool
+		method, query string
+		status        int
+	}{
+		{true, "GET", "", 404},
+		{false, "GET", "", 503},
+		{false, "GET", "?id=1", 400},
+		{false, "POST", "", 405},
+	} {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(tc.method, "/wayline/poolV1"+tc.query, nil)
+		if tc.public {
+			public.ServeHTTP(w, r)
+		} else {
+			local.ServeHTTP(w, r)
+		}
+		if w.Code != tc.status || (!tc.public && tc.method == "GET" && w.Header().Get("Cache-Control") != "no-store") {
+			t.Fatalf("%+v got %d, %s", tc, w.Code, w.Body.String())
+		}
+	}
+}

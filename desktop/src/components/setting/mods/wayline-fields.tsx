@@ -22,11 +22,13 @@ import { useLockFn } from 'ahooks'
 import { nanoid } from 'nanoid'
 import { useState } from 'react'
 
+import { useVisibility } from '@/hooks/use-visibility'
 import { openClashfastPlugin, type WaylineSnapshot } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import getSystem from '@/utils/get-system'
 
+import { PreconnectStatsPanel } from './preconnect-stats-panel'
 import type { Draft, FieldIssue } from './wayline-draft'
 
 interface FieldsProps {
@@ -41,16 +43,20 @@ function fieldError(issue: FieldIssue | undefined, id: string) {
 }
 
 export function WarmFields() {
+  const visible = useVisibility()
   return (
     <Stack spacing={1.5} sx={{ py: 0.5 }}>
+      {visible && <PreconnectStatsPanel />}
+      <Divider />
       <Typography variant="subtitle2">自动按需加速，无需选择节点</Typography>
       <Typography variant="body2">
         首次通过兼容节点建立 TCP 连接后，clashfast
-        会为这个节点准备备用连接。浏览器、应用分流和动态订阅中的节点都适用。
+        会按需补充备用连接，初始目标为每个节点 10 条。所有节点共享 300
+        条额度，空闲节点会为繁忙节点让出额度。
       </Typography>
       <Typography variant="body2" color="text.secondary">
         仅支持直连公网 IP 的 VLESS REALITY Vision TCP
-        节点。导入订阅、切换节点和测速不会触发预连接。备用连接只使用一次，空闲后自动回收。
+        节点，包括动态订阅中的节点。导入订阅、切换节点和测速不会触发预连接。备用连接只使用一次，空闲后自动回收。
       </Typography>
     </Stack>
   )

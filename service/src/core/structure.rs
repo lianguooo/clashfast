@@ -424,6 +424,19 @@ mod tests {
     }
 
     #[test]
+    fn renamed_core_requires_reinstall_even_when_the_service_package_version_is_unchanged() {
+        let deployed = ProtocolInfo {
+            build_version: crate::VERSION.to_owned(),
+            protocol: ProtocolVersion { epoch: 2, revision: 6 },
+            min_client_revision: 5,
+        };
+        let current = ProtocolInfo::current();
+        assert_eq!(deployed.build_version, current.build_version);
+        assert!(!deployed.supports_client(current.protocol, crate::MIN_REQUIRED_SERVICE_REVISION));
+        assert!(!current.supports_client(deployed.protocol, 5));
+    }
+
+    #[test]
     fn protocol_compatibility_is_epoch_and_revision_based() {
         let info = ProtocolInfo::current();
         let current = ProtocolVersion::current();

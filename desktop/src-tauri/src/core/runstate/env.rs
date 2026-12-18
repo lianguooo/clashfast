@@ -43,11 +43,7 @@ impl RunStateEnv for RealEnv {
                     clash_verge_service_ipc::MIN_REQUIRED_SERVICE_REVISION,
                 )
             }) {
-            let name = format!(
-                "{}{}",
-                crate::config::Config::verge().await.latest_arc().get_valid_clash_core(),
-                std::env::consts::EXE_SUFFIX
-            );
+            let name = clash_verge_service_ipc::core_file_name();
             let requirements = [clash_verge_service_ipc::CoreRequirement { name, sha256: None }];
             let status = clash_verge_service_ipc::inspect_installation(&requirements).await?;
             status

@@ -368,17 +368,11 @@ pub(crate) fn trusted_service_evidence() -> Result<bool> {
 /// Stateless legacy façade over [`RUN_STATE`] retained for existing call sites.
 pub struct ServiceManager;
 
-fn service_core_path(clash_core: &str, bin_ext: &str) -> Result<PathBuf> {
-    let sibling = current_exe()
-        .map_err(|error| {
-            anyhow::anyhow!(
-                "failed to locate the current executable while resolving Service core {clash_core:?}: {error}"
-            )
-        })?
-        .with_file_name(format!("{clash_core}{bin_ext}"));
-
-    Ok(sibling)
+fn service_core_path() -> Result<PathBuf> {
+    let executable = current_exe().context("failed to locate the current executable for service core")?;
+    Ok(executable.with_file_name(clash_verge_service_ipc::core_file_name()))
 }
+
 #[cfg(target_os = "macos")]
 fn escape_osascript_double_quoted_string(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
@@ -440,7 +434,7 @@ fn uninstall_service() -> Result<()> {
     logging!(info, Type::Service, "uninstall service");
 
     let uninstall_path =
-        uninstaller_tool_path(|| Ok(dirs::service_path()?.with_file_name("wv-service-uninstall.exe")))?;
+        uninstaller_tool_path(|| Ok(dirs::service_path()?.with_file_name("clashfast-service-uninstall.exe")))?;
 
     let status = run_maybe_elevated(&uninstall_path, true)?;
     ensure_uninstall_success(&status)
@@ -451,7 +445,7 @@ fn uninstall_service() -> Result<()> {
     logging!(info, Type::Service, "uninstall service");
 
     let uninstall_path = uninstaller_tool_path(|| {
-        Ok(tauri::utils::platform::current_exe()?.with_file_name("wv-service-uninstall"))
+        Ok(tauri::utils::platform::current_exe()?.with_file_name("clashfast-service-uninstall"))
     })?;
 
     let elevator = crate::utils::help::linux_elevator();
@@ -499,7 +493,7 @@ fn uninstall_service() -> Result<()> {
     logging!(info, Type::Service, "uninstall service");
 
     let uninstall_path =
-        uninstaller_tool_path(|| Ok(dirs::service_path()?.with_file_name("wv-service-uninstall")))?;
+        uninstaller_tool_path(|| Ok(dirs::service_path()?.with_file_name("clashfast-service-uninstall")))?;
 
     let uninstall_shell: String = uninstall_path.to_string_lossy().into_owned();
 
@@ -519,22 +513,15 @@ fn uninstall_service() -> Result<()> {
 }
 
 fn install_service() -> Result<()> {
-    let executable = current_exe()?;
-    let cores = crate::config::IVerge::VALID_CLASH_CORES
-        .iter()
-        .map(|core| {
-            let name = format!("{core}{}", std::env::consts::EXE_SUFFIX);
-            clash_verge_service_ipc::management::CoreSource {
-                path: executable.with_file_name(&name),
-                name,
-            }
-        })
-        .collect::<Vec<_>>();
+    let cores = [clash_verge_service_ipc::management::CoreSource {
+        path: service_core_path()?,
+        name: clash_verge_service_ipc::core_file_name(),
+    }];
     invoke_service_install(&cores, false)
 }
 
 fn invoke_service_install(cores: &[clash_verge_service_ipc::management::CoreSource], core_only: bool) -> Result<()> {
-    let name = format!("wv-service-install{}", std::env::consts::EXE_SUFFIX);
+    let name = format!("clashfast-service-install{}", std::env::consts::EXE_SUFFIX);
     #[cfg(target_os = "linux")]
     let installer = tauri::utils::platform::current_exe()?.with_file_name(&name);
     #[cfg(not(target_os = "linux"))]
@@ -603,12 +590,7 @@ pub(crate) fn run_privileged_service_action(action: PendingAction) -> Result<()>
 
 /// Builds the same runtime bundle description for both service start and staging.
 async fn collect_service_runtime_bundle(config_file: &Path) -> Result<RuntimeBundle> {
-    let verge_config = Config::verge().await;
-    let clash_core = verge_config.latest_arc().get_valid_clash_core();
-    drop(verge_config);
-
-    let bin_ext = if cfg!(windows) { ".exe" } else { "" };
-    let bin_path = service_core_path(&clash_core, bin_ext)?;
+    let bin_path = service_core_path()?;
     let plan = collect_runtime_bundle(config_file).await?;
     Ok(RuntimeBundle {
         yaml: mihomo_yaml::serialize(&plan.config).context("failed to serialize service runtime config")?,
@@ -2086,7 +2068,7 @@ mod tests {
                 &store,
                 super::ServiceStartRefusal {
                     code: code as u16,
-                    core_path: "/fixture/service-core/wv-mihomo".into(),
+                    core_path: "/fixture/service-core/clashfast-core".into(),
                     message: "no administrator-approved copy is installed".into(),
                 },
             );
@@ -2112,7 +2094,7 @@ mod tests {
             &store,
             super::ServiceStartRefusal {
                 code: clash_verge_service_ipc::ServiceErrorCode::ProxyClearFailed as u16,
-                core_path: "/fixture/service-core/wv-mihomo".into(),
+                core_path: "/fixture/service-core/clashfast-core".into(),
                 message: "SystemConfiguration operation failed: lock preferences (status 3002)".into(),
             },
         );

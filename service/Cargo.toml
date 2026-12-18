@@ -11,17 +11,17 @@ name = "clash_verge_service_ipc"
 path = "src/lib.rs"
 
 [[bin]]
-name = "wv-service"
+name = "clashfast-service"
 path = "src/bin/service.rs"
 required-features = ["standalone"]
 
 [[bin]]
-name = "wv-service-install"
+name = "clashfast-service-install"
 path = "src/bin/install_service.rs"
 required-features = ["standalone", "client"]
 
 [[bin]]
-name = "wv-service-uninstall"
+name = "clashfast-service-uninstall"
 path = "src/bin/uninstall_service.rs"
 required-features = ["standalone"]
 

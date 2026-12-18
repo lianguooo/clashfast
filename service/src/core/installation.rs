@@ -50,11 +50,7 @@ pub(super) async fn inspect(
 }
 
 fn inspect_core(directory: &Path, required: &CoreRequirement) -> CoreAvailability {
-    let allowed = [
-        format!("wv-mihomo{}", std::env::consts::EXE_SUFFIX),
-        format!("wv-mihomo-alpha{}", std::env::consts::EXE_SUFFIX),
-    ];
-    if !allowed.contains(&required.name) {
+    if required.name != crate::core_file_name() {
         return CoreAvailability::Rejected {
             reason: "unsupported core name".into(),
         };
@@ -106,6 +102,23 @@ fn installation_digest(path: &Path) -> anyhow::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inspection_rejects_legacy_names_before_checking_disk() {
+        let dir = std::env::temp_dir().join(format!("missing-core-inspection-{}", std::process::id()));
+        let mut required = CoreRequirement {
+            name: crate::core_file_name(),
+            sha256: None,
+        };
+        assert_eq!(inspect_core(&dir, &required), CoreAvailability::Missing);
+        for legacy in ["wv-mihomo", "wv-mihomo-alpha"] {
+            required.name = format!("{legacy}{}", std::env::consts::EXE_SUFFIX);
+            assert!(matches!(
+                inspect_core(&dir, &required),
+                CoreAvailability::Rejected { .. }
+            ));
+        }
+    }
 
     #[test]
     fn concurrent_hashes_are_rejected_without_blocking_lightweight_inspection() -> anyhow::Result<()> {

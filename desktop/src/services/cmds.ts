@@ -293,6 +293,10 @@ export async function openClashfastPlugin(): Promise<void> {
   await commands.openClashfastPlugin()
 }
 
+export async function getClashfastPoolStats() {
+  return commands.clashfastPoolStats()
+}
+
 export async function checkClashfastUpdate(): Promise<void> {
   await commands.checkClashfastUpdate()
 }

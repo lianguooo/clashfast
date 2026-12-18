@@ -468,6 +468,13 @@ pub(crate) fn approved_core_copy(core_dir: &Path, requested: &Path) -> Result<Pa
             "core name {name:?} carries an installer bookkeeping suffix and is never runnable"
         )));
     }
+    // A v6 desired-state record or leftover approved copy must not start the
+    // retired core after the service has been replaced in place.
+    if name != std::ffi::OsStr::new(&crate::core_file_name()) {
+        return Err(untrusted(format!(
+            "unsupported approved core {name:?}; reinstall the matching service"
+        )));
+    }
     let metadata = std::fs::symlink_metadata(&approved).map_err(|error| {
         untrusted(format!(
             "no administrator-approved copy of {name:?} is installed in {core_dir:?} ({error}); \
@@ -798,24 +805,29 @@ mod approved_core_tests {
         Ok(root)
     }
 
-    fn core_name() -> &'static str {
-        if cfg!(windows) {
-            "wv-mihomo.exe"
-        } else {
-            "wv-mihomo"
+    #[test]
+    fn legacy_copy_is_not_a_launch_candidate_after_reinstall() -> anyhow::Result<()> {
+        let cores = scratch("previous-release")?;
+        for stem in ["wv-mihomo", "wv-mihomo-alpha"] {
+            let previous = cores.join(format!("{stem}{}", std::env::consts::EXE_SUFFIX));
+            std::fs::write(&previous, b"approved by revision 6")?;
+            let error = approved_core_copy(&cores, &previous).expect_err("old core cannot be restored");
+            assert_eq!(error.code, crate::ServiceErrorCode::InvalidInstallLocation);
         }
+        std::fs::remove_dir_all(cores)?;
+        Ok(())
     }
 
     #[test]
     fn a_core_named_from_a_writable_install_directory_resolves_to_the_approved_copy() -> anyhow::Result<()> {
         let cores = scratch("writable-install")?;
-        let approved = cores.join(core_name());
+        let approved = cores.join(crate::core_file_name());
         std::fs::write(&approved, b"approved core")?;
 
         let requested = Path::new(if cfg!(windows) {
-            r"D:\translated software\clash\wv-mihomo.exe"
+            r"D:\translated software\clash\clashfast-core.exe"
         } else {
-            "/home/someone/apps/clash/wv-mihomo"
+            "/home/someone/apps/clash/clashfast-core"
         });
 
         assert_eq!(
@@ -829,7 +841,7 @@ mod approved_core_tests {
     #[test]
     fn resolving_the_approved_copy_again_yields_the_same_path() -> anyhow::Result<()> {
         let cores = scratch("idempotent")?;
-        let approved = cores.join(core_name());
+        let approved = cores.join(crate::core_file_name());
         std::fs::write(&approved, b"approved core")?;
         let canonical = std::fs::canonicalize(&approved)?;
 
@@ -842,7 +854,7 @@ mod approved_core_tests {
     fn a_core_no_installer_ever_staged_is_refused() -> anyhow::Result<()> {
         let cores = scratch("unstaged")?;
 
-        let requested = Path::new("/somewhere").join(core_name());
+        let requested = Path::new("/somewhere").join(crate::core_file_name());
         let error = approved_core_copy(&cores, &requested).expect_err("must refuse");
 
         assert_eq!(error.code, crate::ServiceErrorCode::InvalidInstallLocation);
@@ -858,7 +870,7 @@ mod approved_core_tests {
     #[test]
     fn installer_bookkeeping_leftovers_are_never_runnable_cores() -> anyhow::Result<()> {
         let cores = scratch("bookkeeping-leftover")?;
-        for leftover in ["wv-mihomo.exe.next", "wv-mihomo.next", "wv-mihomo.old"] {
+        for leftover in ["clashfast-core.exe.next", "clashfast-core.next", "clashfast-core.old"] {
             std::fs::write(cores.join(leftover), b"leftover")?;
 
             let error = approved_core_copy(&cores, &Path::new("/somewhere").join(leftover)).expect_err("must refuse");
@@ -876,9 +888,9 @@ mod approved_core_tests {
     #[test]
     fn a_directory_standing_in_for_the_approved_core_is_refused() -> anyhow::Result<()> {
         let cores = scratch("directory")?;
-        std::fs::create_dir(cores.join(core_name()))?;
+        std::fs::create_dir(cores.join(crate::core_file_name()))?;
 
-        let requested = Path::new("/somewhere").join(core_name());
+        let requested = Path::new("/somewhere").join(crate::core_file_name());
         let error = approved_core_copy(&cores, &requested).expect_err("must refuse");
 
         assert!(
@@ -903,7 +915,7 @@ mod asset_bundle_root_tests {
             .as_nanos();
         let root = std::env::temp_dir().join(format!("bundle-root-{}-{timestamp}", std::process::id()));
         std::fs::create_dir_all(&root)?;
-        let core = root.join("wv-mihomo");
+        let core = root.join("clashfast-core");
         std::fs::write(&core, b"core")?;
         let requested = std::fs::canonicalize(&core)?;
         let resolved = ResolvedCore {
