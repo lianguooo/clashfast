@@ -12,6 +12,7 @@
         "settings": "الإعدادات"
       },
       "menu": {
+        "search": "بحث في الصفحات",
         "reorderMode": "Menu reorder mode",
         "restoreDefaultOrder": "Restore default order",
         "unlock": "Unlock menu order",

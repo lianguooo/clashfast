@@ -255,7 +255,15 @@ const HomePage = () => {
     <BasePage
       title={t('home.page.title')}
       header={
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 0.25,
+            color: 'text.secondary',
+            '& .MuiIconButton-root svg': { fontSize: 19 },
+          }}
+        >
           <CoreBadge />
           <Tooltip title={t('home.page.tooltips.lightweightMode')} arrow>
             <IconButton
@@ -332,7 +340,7 @@ const HomePage = () => {
 }
 
 const CardPlaceholder = () => (
-  <Skeleton variant="rounded" height={200} sx={{ borderRadius: '23px' }} />
+  <Skeleton variant="rounded" height={180} sx={{ borderRadius: '13px' }} />
 )
 
 function CoreBadge() {
@@ -343,8 +351,8 @@ function CoreBadge() {
       <Skeleton
         variant="rounded"
         width={76}
-        height={24}
-        sx={{ borderRadius: 12 }}
+        height={22}
+        sx={{ borderRadius: '6px' }}
       />
     )
   const stopped = runningMode === 'NotRunning'
@@ -360,25 +368,27 @@ function CoreBadge() {
         <Box
           component="span"
           sx={{
-            width: 7,
-            height: 7,
+            width: 6,
+            height: 6,
             borderRadius: '50%',
             bgcolor: 'currentColor',
           }}
         />
       }
       label={label}
-      sx={({ palette }) => ({
-        mr: 0.75,
-        fontWeight: 650,
-        color: stopped ? 'text.secondary' : 'success.main',
-        bgcolor: stopped
-          ? 'var(--inset-color)'
-          : palette.mode === 'light'
-            ? '#C7F6D6'
-            : '#193F30',
-        '& .MuiChip-icon': { color: 'inherit', ml: 1.25, mr: 0 },
-      })}
+      sx={{
+        mr: 0.5,
+        height: 22,
+        borderRadius: '6px',
+        fontWeight: 500,
+        color: 'text.secondary',
+        bgcolor: 'var(--panel-color)',
+        '& .MuiChip-icon': {
+          color: stopped ? 'text.disabled' : 'success.main',
+          ml: 1,
+          mr: 0,
+        },
+      }}
     />
   )
 }

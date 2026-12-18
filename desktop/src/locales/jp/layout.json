@@ -12,6 +12,7 @@
         "settings": "設定"
       },
       "menu": {
+        "search": "ページを検索",
         "reorderMode": "Menu reorder mode",
         "restoreDefaultOrder": "Restore default order",
         "unlock": "Unlock menu order",

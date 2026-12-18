@@ -89,7 +89,13 @@ const ProfileDetails = ({
 
   return (
     <Box>
-      <Stack spacing={2}>
+      <Stack
+        spacing={1.25}
+        sx={{
+          '& .MuiTypography-body2, & .MuiTypography-body1': { fontSize: 13 },
+          '& .MuiSvgIcon-fontSizeSmall': { fontSize: 17 },
+        }}
+      >
         {current.url && (
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             <DnsOutlined fontSize="small" color="action" />
@@ -219,7 +225,7 @@ const ProfileDetails = ({
                 variant="determinate"
                 value={trafficPercentage}
                 sx={{
-                  height: 8,
+                  height: 5,
                   borderRadius: 4,
                   backgroundColor: alpha(theme.palette.primary.main, 0.12),
                 }}
@@ -243,17 +249,17 @@ const EmptyProfile = ({ onClick }: { onClick: () => void }) => {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        py: 2.4,
+        py: 1.5,
         cursor: 'pointer',
         '&:hover': { bgcolor: 'action.hover' },
-        borderRadius: 2,
+        borderRadius: '8px',
       }}
       onClick={onClick}
     >
       <CloudUploadOutlined
-        sx={{ fontSize: 60, color: 'primary.main', mb: 2 }}
+        sx={{ fontSize: 40, color: 'primary.main', mb: 1 }}
       />
-      <Typography variant="h6" gutterBottom>
+      <Typography variant="subtitle2" gutterBottom>
         {t('profiles.page.actions.import')} {t('profiles.page.title')}
       </Typography>
       <Typography variant="body2" color="text.secondary">
@@ -320,8 +326,8 @@ export const HomeProfileCard = ({
           alignItems: 'center',
           minWidth: 0,
           maxWidth: '100%',
-          fontWeight: 650,
-          fontSize: 15,
+          fontWeight: 600,
+          fontSize: 14,
           '& > span': {
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -355,7 +361,6 @@ export const HomeProfileCard = ({
         size="small"
         onClick={goToProfiles}
         endIcon={<StorageOutlined fontSize="small" />}
-        sx={{ borderRadius: 1.5 }}
       >
         {t('layout.components.navigation.tabs.profiles')}
       </Button>

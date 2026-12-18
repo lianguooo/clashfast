@@ -12,6 +12,7 @@
         "settings": "Ajustes"
       },
       "menu": {
+        "search": "Buscar páginas",
         "reorderMode": "Modo de reordenação do menu",
         "restoreDefaultOrder": "Restaurar ordem padrão",
         "unlock": "Desbloquear ordem do menu",

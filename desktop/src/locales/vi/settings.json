@@ -1,5 +1,6 @@
 {
   "page": {
+    "description": "Quản lý kết nối, định tuyến theo ứng dụng và giao diện.",
     "actions": {
       "manual": "Hướng dẫn",
       "telegram": "Kênh Telegram",
@@ -157,7 +158,7 @@
   "components": {
     "verge": {
       "basic": {
-        "title": "Cài đặt cơ bản Verge",
+        "title": "Cài đặt cơ bản clashfast",
         "actions": {
           "browse": "Duyệt"
         },
@@ -180,7 +181,7 @@
         }
       },
       "advanced": {
-        "title": "Cài đặt nâng cao Verge",
+        "title": "Cài đặt nâng cao clashfast",
         "tooltips": {
           "backupInfo": "Hỗ trợ sao lưu cục bộ hoặc WebDAV cho các tệp cấu hình",
           "openConfDir": "Nếu phần mềm chạy bất thường, hãy SAO LƯU rồi xoá toàn bộ tệp trong thư mục này và khởi động lại",
@@ -204,7 +205,7 @@
           "liteModeSettings": "Cài đặt chế độ nhẹ",
           "exit": "Thoát",
           "exportDiagnostics": "Xuất thông tin chẩn đoán",
-          "vergeVersion": "Phiên bản Verge"
+          "vergeVersion": "Phiên bản clashfast"
         }
       },
       "theme": {

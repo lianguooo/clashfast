@@ -1,4 +1,10 @@
-import { AppsRounded, BoltRounded, LanguageRounded } from '@mui/icons-material'
+import {
+  AppsRounded,
+  BoltRounded,
+  ChevronRightRounded,
+  LanguageRounded,
+  SettingsOutlined,
+} from '@mui/icons-material'
 import {
   Alert,
   Box,
@@ -8,6 +14,8 @@ import {
   DialogContent,
   DialogTitle,
   LinearProgress,
+  List,
+  ListItemButton,
   Stack,
   Tab,
   Tabs,
@@ -16,6 +24,7 @@ import {
 import { useLockFn, useRequest } from 'ahooks'
 import { isEqual } from 'lodash-es'
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { useProfiles } from '@/hooks/use-profiles'
 import { loadWayline, saveWayline, type WaylineSnapshot } from '@/services/cmds'
@@ -32,44 +41,70 @@ import {
 import { AppFields, BrowserSetup, WarmFields } from './mods/wayline-fields'
 
 const sections = [
-  { id: 'warm', label: '自动预连接', Icon: BoltRounded },
-  { id: 'plugin', label: 'clashfastplugin', Icon: LanguageRounded },
-  { id: 'apps', label: '应用分流', Icon: AppsRounded },
+  { id: 'warm', label: '自动预连接', Icon: BoltRounded, color: '#ff9300' },
+  {
+    id: 'plugin',
+    label: 'clashfastplugin',
+    Icon: LanguageRounded,
+    color: '#087ff9',
+  },
+  { id: 'apps', label: '应用分流', Icon: AppsRounded, color: '#8059da' },
 ] as const
 
 type WaylineTab = (typeof sections)[number]['id']
 
 export function SettingWayline() {
+  const { t } = useTranslation()
   const [active, setActive] = useState<WaylineTab>()
   return (
-    <Stack
-      direction={{ xs: 'column', sm: 'row' }}
-      spacing={1}
-      sx={{
-        p: 1.5,
-        mb: 1.5,
-        borderRadius: 2,
-        bgcolor: (theme) =>
-          theme.palette.mode === 'light' ? '#ffffff' : '#282a36',
-        alignItems: { sm: 'center' },
-      }}
-    >
-      <Typography
-        variant="subtitle1"
-        sx={{ pl: 0.5, flexGrow: 1, fontWeight: 700 }}
-      >
-        clashfast
-      </Typography>
-      {sections.map(({ id, label, Icon }) => (
-        <Button
-          key={id}
-          startIcon={<Icon />}
-          sx={{ textTransform: 'none' }}
-          onClick={() => setActive(id)}
+    <Stack spacing={1.25} sx={{ mb: 1.5 }}>
+      <Box className="settings-intro">
+        <Box
+          component="span"
+          className="system-icon"
+          sx={{ '--icon-size': '48px', '--icon-color': '#8D8D94' }}
         >
-          {label}
-        </Button>
-      ))}
+          <SettingsOutlined />
+        </Box>
+        <Typography
+          component="h2"
+          sx={{
+            fontSize: 21,
+            fontWeight: 700,
+            letterSpacing: '-.025em',
+            mt: 0.75,
+          }}
+        >
+          clashfast
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {t('settings.page.description')}
+        </Typography>
+      </Box>
+      <List disablePadding className="settings-shortcuts">
+        {sections.map(({ id, label, Icon, color }) => (
+          <li key={id}>
+            <ListItemButton
+              onClick={() => setActive(id)}
+              aria-haspopup="dialog"
+            >
+              <Box
+                component="span"
+                className="system-icon"
+                sx={{ '--icon-color': color }}
+              >
+                <Icon />
+              </Box>
+              <Typography sx={{ flexGrow: 1, fontSize: 14, fontWeight: 500 }}>
+                {label}
+              </Typography>
+              <ChevronRightRounded
+                sx={{ color: 'text.disabled', fontSize: 20 }}
+              />
+            </ListItemButton>
+          </li>
+        ))}
+      </List>
       {active && (
         <WaylineDialog initial={active} close={() => setActive(undefined)} />
       )}

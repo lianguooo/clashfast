@@ -12,6 +12,7 @@
         "settings": "Көйләүләр"
       },
       "menu": {
+        "search": "Битләрне эзләү",
         "reorderMode": "Menu reorder mode",
         "restoreDefaultOrder": "Restore default order",
         "unlock": "Unlock menu order",

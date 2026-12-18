@@ -12,6 +12,7 @@
         "settings": "Ayarlar"
       },
       "menu": {
+        "search": "Sayfalarda ara",
         "reorderMode": "Menü sıralama modu",
         "restoreDefaultOrder": "Varsayılan sırayı geri yükle",
         "unlock": "Menü sırasının kilidini aç",

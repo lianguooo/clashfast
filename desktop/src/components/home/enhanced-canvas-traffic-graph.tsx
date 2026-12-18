@@ -79,7 +79,7 @@ const rootSx = {
   height: '100%',
   position: 'relative',
   bgcolor: 'var(--inset-color)',
-  borderRadius: '14px',
+  borderRadius: '8px',
   cursor: 'pointer',
   overflow: 'hidden',
 }
@@ -120,9 +120,9 @@ const timeRangeBadgeSx = {
   px: 1,
   py: 0.5,
   borderRadius: 0.5,
-  bgcolor: 'rgba(0,0,0,0.05)',
+  bgcolor: 'action.hover',
   '&:hover': {
-    bgcolor: 'rgba(0,0,0,0.1)',
+    bgcolor: 'action.selected',
   },
 }
 

@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   > header {
-    flex: 0 0 60px;
+    flex: 0 0 54px;
     gap: 12px;
     width: 100%;
     margin: 0 auto;
@@ -51,7 +51,7 @@
 .dashboard {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 336px), 1fr));
-  gap: 14px;
+  gap: 12px;
   max-width: 1720px;
   margin-inline: auto;
 
@@ -63,7 +63,7 @@
 .dashboard-surface {
   min-width: 0;
   box-sizing: border-box;
-  border-radius: 23px;
+  border-radius: 13px;
   background-color: var(--panel-color);
   box-shadow: var(--panel-shadow);
   font-variant-numeric: tabular-nums;
@@ -72,5 +72,101 @@
 @media (min-width: 900px) {
   .dashboard {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.system-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--icon-size, 22px);
+  height: var(--icon-size, 22px);
+  border-radius: 25%;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .25), transparent 70%, rgba(0, 0, 0, .05)), var(--icon-color, #898991);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .24), inset 0 0 0 .5px rgba(0, 0, 0, .1), 0 1px 2px rgba(0, 0, 0, .15);
+
+  > svg {
+    width: 74%;
+    height: 74%;
+    color: inherit;
+  }
+}
+
+.settings-tools {
+  display: flex;
+  gap: 2px;
+  padding: 2px 4px;
+  background-color: var(--panel-color);
+  border-radius: 20px;
+}
+
+.settings-intro,
+.settings-shortcuts,
+.settings-groups .settings-group {
+  border-radius: 13px;
+  background-color: var(--panel-color);
+}
+
+.settings-intro {
+  text-align: center;
+  padding: clamp(13px, 2.6vh, 24px) 12px;
+}
+
+.settings-shortcuts,
+.settings-groups .settings-group {
+  > :is(li, [data-setting-target]) {
+    position: relative;
+
+    & + :is(li, [data-setting-target])::before {
+      position: absolute;
+      content: "";
+      top: 0;
+      height: 1px;
+      inset-inline: 14px;
+      background-color: var(--divider-color);
+      pointer-events: none;
+    }
+  }
+
+  .MuiListItemButton-root {
+    gap: 10px;
+    min-height: 43px;
+    padding: 6px 14px;
+    border-radius: 9px;
+  }
+}
+
+.settings-shortcuts > li + li::before {
+  inset-inline-start: 46px;
+}
+
+.settings-groups:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
+
+  > div {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .settings-group {
+    padding-bottom: 3px;
+    > .MuiListItem-root:not(.MuiListItem-disablePadding) {
+      min-height: 43px;
+      padding-inline: 14px;
+      gap: 6px;
+    }
+    .MuiListItemText-root {
+      overflow-wrap: anywhere;
+    }
+    > .MuiListItem-root > .MuiListItemButton-root {
+      padding-inline: 14px;
+    }
+    > .MuiListSubheader-root {
+      padding-inline: 14px;
+    }
   }
 }

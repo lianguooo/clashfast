@@ -1,5 +1,6 @@
 {
   "page": {
+    "description": "Verbindungen, App-Routing und Darstellung verwalten.",
     "actions": {
       "manual": "Bedienungsanleitung",
       "telegram": "Telegram-Kanal",
@@ -157,7 +158,7 @@
   "components": {
     "verge": {
       "basic": {
-        "title": "Verge-Grundeinstellungen",
+        "title": "clashfast-Grundeinstellungen",
         "actions": {
           "browse": "Durchsuchen"
         },
@@ -180,7 +181,7 @@
         }
       },
       "advanced": {
-        "title": "Verge-Erweiterte Einstellungen",
+        "title": "clashfast-Erweiterte Einstellungen",
         "tooltips": {
           "backupInfo": "Unterstützt die Sicherung von Konfigurationsdateien über WebDAV",
           "openConfDir": "Wenn die Software fehlerhaft funktioniert, !sichern Sie! alle Dateien in diesem Verzeichnis, löschen Sie sie und starten Sie die Software neu.",
@@ -204,7 +205,7 @@
           "liteModeSettings": "Einstellungen für den Leichtgewichtigen Modus",
           "exit": "Beenden",
           "exportDiagnostics": "Diagnoseinformationen exportieren",
-          "vergeVersion": "Verge-Version"
+          "vergeVersion": "clashfast-Version"
         }
       },
       "theme": {

@@ -16,11 +16,14 @@ def host_checks(exe,origin,temp):
     request=b'{"op":"nodesV3","page":0}'
     frame=struct.pack('<I',len(request))+request
     env={'PATH':'/usr/bin:/bin','TMPDIR':str(temp),'HOME':str(temp)}
-    result=subprocess.run([exe,origin],env=env,input=frame,capture_output=True,check=True)
+    # TMPDIR isolates the sidecar only. The installed privileged service
+    # uses a fixed Unix socket, so keep both native host probes offline.
+    offline=['/usr/bin/sandbox-exec','-p','(version 1) (allow default) (deny network*)',exe]
+    result=subprocess.run([*offline,origin],env=env,input=frame,capture_output=True,check=True)
     length=struct.unpack('<I',result.stdout[:4])[0]
     assert length==len(result.stdout)-4
     assert json.loads(result.stdout[4:])=={'version':3,'ready':False,'revision':'','more':False,'nodes':[]}
-    rejected=subprocess.run([exe,'chrome-extension://invalid/'],env=env,input=frame,capture_output=True)
+    rejected=subprocess.run([*offline,'chrome-extension://invalid/'],env=env,input=frame,capture_output=True)
     assert rejected.returncode==64 and not rejected.stdout
 
 def check(archive,folder):

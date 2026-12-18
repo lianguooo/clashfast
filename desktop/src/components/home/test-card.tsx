@@ -158,11 +158,10 @@ export const TestCard = () => {
     () => (
       <Box
         sx={{
-          mb: 1.5,
+          mb: 0.5,
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))',
           gap: 1,
-          px: 1,
         }}
       >
         {testList.map((item, index) => (
@@ -191,6 +190,7 @@ export const TestCard = () => {
     <EnhancedCard
       title={t('home.components.tests.title')}
       icon={<NetworkCheck />}
+      iconColor="success"
       action={
         <Box sx={{ display: 'flex', gap: 1 }}>
           <Tooltip title={t('tests.page.actions.testAll')} arrow>

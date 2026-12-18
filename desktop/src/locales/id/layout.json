@@ -12,6 +12,7 @@
         "settings": "Pengaturan"
       },
       "menu": {
+        "search": "Cari halaman",
         "reorderMode": "Menu reorder mode",
         "restoreDefaultOrder": "Restore default order",
         "unlock": "Unlock menu order",

@@ -241,6 +241,7 @@ export interface TranslationResources {
             lock: string
             reorderMode: string
             restoreDefaultOrder: string
+            search: string
             unlock: string
           }
           tabs: {
@@ -1289,6 +1290,7 @@ export interface TranslationResources {
           telegram: string
         }
         actionsGroupLabel: string
+        description: string
         title: string
       }
       search: {

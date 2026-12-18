@@ -1,21 +1,12 @@
-import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
 import ForkRightOutlinedIcon from '@mui/icons-material/ForkRightOutlined'
+import HomeRoundedIcon from '@mui/icons-material/HomeRounded'
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined'
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined'
 import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined'
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
 import SubjectOutlinedIcon from '@mui/icons-material/SubjectOutlined'
 import { type ComponentType, type ReactNode } from 'react'
-
-import ConnectionsSvg from '@/assets/image/itemicon/connections.svg?react'
-import HomeSvg from '@/assets/image/itemicon/home.svg?react'
-import LogsSvg from '@/assets/image/itemicon/logs.svg?react'
-import ProfilesSvg from '@/assets/image/itemicon/profiles.svg?react'
-import ProxiesSvg from '@/assets/image/itemicon/proxies.svg?react'
-import RulesSvg from '@/assets/image/itemicon/rules.svg?react'
-import SettingsSvg from '@/assets/image/itemicon/settings.svg?react'
-import UnlockSvg from '@/assets/image/itemicon/unlock.svg?react'
 
 import { navigationItems } from './_navigation-meta'
 import ConnectionsPage from './connections'
@@ -30,49 +21,58 @@ import UnlockPage from './unlock'
 type NavigationItem = {
   label: (typeof navigationItems)[keyof typeof navigationItems]['label']
   path: string
-  icon: ReactNode[]
+  icon: ReactNode
+  color: string
   Component: ComponentType
 }
 
 export const navItems: NavigationItem[] = [
   {
     ...navigationItems.home,
-    icon: [<DashboardRoundedIcon key="mui" />, <HomeSvg key="svg" />],
+    icon: <HomeRoundedIcon />,
+    color: '#087ff9',
     Component: HomePage,
   },
   {
     ...navigationItems.proxies,
-    icon: [<PublicOutlinedIcon key="mui" />, <ProxiesSvg key="svg" />],
+    icon: <PublicOutlinedIcon />,
+    color: '#14AC65',
     Component: ProxyPage,
   },
   {
     ...navigationItems.profiles,
-    icon: [<DescriptionOutlinedIcon key="mui" />, <ProfilesSvg key="svg" />],
+    icon: <DescriptionOutlinedIcon />,
+    color: '#8258E5',
     Component: ProfilePage,
   },
   {
     ...navigationItems.connections,
-    icon: [<HubOutlinedIcon key="mui" />, <ConnectionsSvg key="svg" />],
+    icon: <HubOutlinedIcon />,
+    color: '#069FCE',
     Component: ConnectionsPage,
   },
   {
     ...navigationItems.rules,
-    icon: [<ForkRightOutlinedIcon key="mui" />, <RulesSvg key="svg" />],
+    icon: <ForkRightOutlinedIcon />,
+    color: '#F78D0A',
     Component: RulesPage,
   },
   {
     ...navigationItems.logs,
-    icon: [<SubjectOutlinedIcon key="mui" />, <LogsSvg key="svg" />],
+    icon: <SubjectOutlinedIcon />,
+    color: '#596476',
     Component: LogsPage,
   },
   {
     ...navigationItems.unlock,
-    icon: [<LockOpenOutlinedIcon key="mui" />, <UnlockSvg key="svg" />],
+    icon: <LockOpenOutlinedIcon />,
+    color: '#E95362',
     Component: UnlockPage,
   },
   {
     ...navigationItems.settings,
-    icon: [<SettingsOutlinedIcon key="mui" />, <SettingsSvg key="svg" />],
+    icon: <SettingsOutlinedIcon />,
+    color: '#8D8D94',
     Component: SettingPage,
   },
 ]

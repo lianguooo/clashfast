@@ -28,7 +28,6 @@ import {
   Tooltip,
   Typography,
   alpha,
-  useTheme,
 } from '@mui/material'
 import { useLockFn } from 'ahooks'
 import {
@@ -45,7 +44,10 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import brand from '@/assets/image/clashfast.svg'
-import { EnhancedCard } from '@/components/home/enhanced-card'
+import {
+  type DashboardIconColor,
+  EnhancedCard,
+} from '@/components/home/enhanced-card'
 import type { ProxySortType } from '@/components/proxy/use-filter-sort'
 import { useGroupDelays } from '@/hooks/use-group-delays'
 import { useProfiles } from '@/hooks/use-profiles'
@@ -182,54 +184,54 @@ function getSignalIcon(
 ): {
   icon: React.ReactElement
   text: string
-  color: string
+  color: DashboardIconColor
 } {
   if (delay === -2)
     return {
       icon: <SignalNone />,
       text: translate('home.components.currentProxy.status.testing'),
-      color: 'text.secondary',
+      color: 'neutral',
     }
   if (delay === -1)
     return {
       icon: <SignalNone />,
       text: translate('home.components.currentProxy.status.untested'),
-      color: 'text.secondary',
+      color: 'neutral',
     }
   if (delay > 1e5)
     return {
       icon: <SignalError />,
       text: translate('home.components.currentProxy.status.error'),
-      color: 'error.main',
+      color: 'error',
     }
   if (delay === 0 || delay >= 10000)
     return {
       icon: <SignalError />,
       text: translate('home.components.currentProxy.status.timeout'),
-      color: 'error.main',
+      color: 'error',
     }
   if (delay >= 500)
     return {
       icon: <SignalWeak />,
       text: translate('home.components.currentProxy.status.latencyHigh'),
-      color: 'error.main',
+      color: 'error',
     }
   if (delay >= 300)
     return {
       icon: <SignalMedium />,
       text: translate('home.components.currentProxy.status.latencyMedium'),
-      color: 'warning.main',
+      color: 'warning',
     }
   if (delay >= 200)
     return {
       icon: <SignalGood />,
       text: translate('home.components.currentProxy.status.latencyGood'),
-      color: 'info.main',
+      color: 'info',
     }
   return {
     icon: <SignalStrong />,
     text: translate('home.components.currentProxy.status.latencyExcellent'),
-    color: 'success.main',
+    color: 'success',
   }
 }
 
@@ -341,7 +343,7 @@ const PersistentSelect = ({
         <Box
           sx={{
             position: 'relative',
-            borderRadius: '13px',
+            borderRadius: '7px',
             backgroundColor: 'var(--inset-color)',
             '& fieldset': {
               borderColor: (theme) =>
@@ -375,8 +377,8 @@ const PersistentSelect = ({
             }}
             sx={{
               width: '100%',
-              height: 40,
-              px: 1.75,
+              height: 38,
+              px: 1.25,
               borderRadius: 'inherit',
               justifyContent: 'space-between',
               textAlign: 'left',
@@ -641,7 +643,6 @@ const PersistentProxySelect = ({
 export const CurrentProxyCard = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const theme = useTheme()
   const { proxyView } = useProxiesData()
   const { rules } = useRulesData()
   const { clashConfig } = useClashConfigData()
@@ -859,13 +860,13 @@ export const CurrentProxyCard = () => {
     false,
   ) as number
 
-  const signalInfo =
+  const signalInfo: ReturnType<typeof getSignalIcon> =
     currentProxy && selectedGroupName
       ? getSignalIcon(currentDelay, t)
       : {
           icon: <SignalNone />,
           text: t('home.components.currentProxy.status.uninitialized'),
-          color: 'text.secondary',
+          color: 'neutral',
         }
 
   const checkCurrentProxyDelay = useEffectEvent(async () => {
@@ -1019,12 +1020,10 @@ export const CurrentProxyCard = () => {
               : t('home.components.currentProxy.status.noProxyNode')
           }
         >
-          <Box sx={{ color: signalInfo.color }}>
-            {currentProxy ? signalInfo.icon : <SignalNone color="disabled" />}
-          </Box>
+          {signalInfo.icon}
         </Tooltip>
       }
-      iconColor={currentProxy ? 'primary' : undefined}
+      iconColor={signalInfo.color}
       action={
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Tooltip title={getSortTooltip()}>
@@ -1041,7 +1040,6 @@ export const CurrentProxyCard = () => {
             variant="outlined"
             size="small"
             onClick={goToProxies}
-            sx={{ borderRadius: 1.5 }}
             endIcon={<ChevronRight fontSize="small" />}
           >
             {t('layout.components.navigation.tabs.proxies')}
@@ -1050,11 +1048,7 @@ export const CurrentProxyCard = () => {
       }
     >
       {isCoreDataPending ? (
-        <Skeleton
-          variant="rounded"
-          height={112}
-          sx={{ borderRadius: '16px' }}
-        />
+        <Skeleton variant="rounded" height={112} sx={{ borderRadius: '8px' }} />
       ) : currentProxy || (!isDirectMode && selectedGroup) ? (
         <Box
           sx={{
@@ -1068,29 +1062,13 @@ export const CurrentProxyCard = () => {
             sx={{
               display: 'flex',
               alignItems: 'center',
-              gap: 1.5,
-              position: 'relative',
-              isolation: 'isolate',
-              overflow: 'hidden',
-              minHeight: 80,
-              pl: 1.75,
-              pr: 1.5,
+              gap: 1,
+              minHeight: 64,
+              px: 1.25,
               py: 0.75,
-              mb: 2.25,
-              borderRadius: '17px',
-              bgcolor: alpha(theme.palette.primary.main, 0.045),
-              '&::after': {
-                content: '""',
-                position: 'absolute',
-                zIndex: -1,
-                right: -36,
-                top: '50%',
-                width: 138,
-                height: 138,
-                transform: 'translateY(-50%) rotate(-22deg)',
-                borderRadius: '44% 56% 42% 58% / 57% 45% 55% 43%',
-                bgcolor: alpha(theme.palette.primary.main, 0.095),
-              },
+              mb: 1.75,
+              borderRadius: '8px',
+              bgcolor: 'var(--inset-color)',
             }}
           >
             <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -1099,9 +1077,8 @@ export const CurrentProxyCard = () => {
                 noWrap
                 title={currentProxy?.name}
                 sx={{
-                  fontSize: 'clamp(18px,1.9vw,23px)',
-                  fontWeight: 700,
-                  letterSpacing: '-.02em',
+                  fontSize: 'clamp(16px,1.65vw,19px)',
+                  fontWeight: 600,
                   lineHeight: 1.3,
                   mb: 0.7,
                 }}
@@ -1116,11 +1093,16 @@ export const CurrentProxyCard = () => {
                   alignItems: 'center',
                   flexWrap: 'wrap',
                   gap: 0.5,
+                  '& .MuiChip-root': {
+                    height: 20,
+                    borderRadius: '5px',
+                    fontSize: 11,
+                    '& .MuiChip-label': { px: 0.75 },
+                  },
                   '& .MuiChip-outlined': {
                     border: 0,
                     color: 'text.secondary',
                     bgcolor: 'var(--panel-color)',
-                    fontSize: 11,
                   },
                 }}
               >
@@ -1180,17 +1162,14 @@ export const CurrentProxyCard = () => {
                 <IconButton
                   ref={delayButtonRef}
                   sx={{
-                    width: 52,
-                    height: 52,
+                    width: 34,
+                    height: 34,
+                    borderRadius: '8px',
                     bgcolor: 'primary.main',
                     color: 'primary.contrastText',
-                    boxShadow:
-                      '0 5px 14px ' + alpha(theme.palette.primary.main, 0.25),
+                    '& svg': { fontSize: 21 },
                     '&:hover': { bgcolor: 'primary.dark' },
-                    '&.Mui-disabled': {
-                      bgcolor: 'action.disabledBackground',
-                      boxShadow: 'none',
-                    },
+                    '&.Mui-disabled': { bgcolor: 'action.disabledBackground' },
                   }}
                   onClick={handleCheckDelay}
                   disabled={isDirectMode || !delayLevel?.group.members.length}
@@ -1308,12 +1287,12 @@ export const CurrentProxyCard = () => {
             alignItems: 'center',
             justifyContent: 'center',
             gap: 1,
-            borderRadius: '17px',
-            bgcolor: alpha(theme.palette.primary.main, 0.06),
+            borderRadius: '8px',
+            bgcolor: 'var(--inset-color)',
             py: 2,
           }}
         >
-          <Box component="img" src={brand} alt="" width={64} height={64} />
+          <Box component="img" src={brand} alt="" width={44} height={44} />
           <Typography variant="body2" color="text.secondary">
             {t('home.components.currentProxy.labels.noActiveNode')}
           </Typography>

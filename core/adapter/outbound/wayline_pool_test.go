@@ -157,58 +157,91 @@ func TestWaylineAdaptiveExits(t *testing.T) {
 	defer b.close()
 	now := time.Now()
 	for i := 1; i <= 400; i++ {
-		want := wvMin(300, wvMax(10, i))
+		want := wvMin(300, wvMax(20, i))
 		if n := a.target(now.Add(time.Duration(i) * time.Millisecond)); n != want {
 			t.Fatal("incorrect moving target", i, n)
 		}
 	}
-	if b.target(now) != 10 || a.target(now.Add(3*time.Second)) != 10 || a.target(now) != 10 {
+	if b.target(now) != 20 || a.target(now.Add(3*time.Second)) != 20 || a.target(now) != 20 {
 		t.Fatal("idle, burst or isolation policy")
 	}
 }
 
-// TestWaylineRetainedSparesPerExit 验证单次冷访问保留 1 条、热点突发最多保留 2 条常备热连接与双时钟校验。
+// A real local socket handoff replenishes the baseline without waiting for
+// another business success. The handed-off connection is no longer pool-owned.
 func TestWaylineRetainedSparesPerExit(t *testing.T) {
-	p := newSparePool(4)
-	defer p.close()
-	conns := make(chan net.Conn, 4)
-	for i := 0; i < 4; i++ {
+	p := newSparePool(maxTotal)
+	defer stopPools(t, p)
+	conns := make(chan net.Conn, 21)
+	for i := 0; i < 21; i++ {
 		c, _ := pair(t)
 		conns <- c
 	}
-	dial := func(context.Context) (net.Conn, error) { return <-conns, nil }
-	waitFor := func(n int) {
-		until(t, func() bool { p.mu.Lock(); defer p.mu.Unlock(); return len(p.ready) == n })
-	}
-	p.fill(dial)
-	waitFor(4)
-	p.mu.Lock()
-	coldRetained := 0
-	for _, s := range p.ready {
-		if s.retained {
-			coldRetained++
+	p.fill(func(ctx context.Context) (net.Conn, error) {
+		select {
+		case c := <-conns:
+			return c, nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		}
-	}
-	p.mu.Unlock()
-	if coldRetained != 1 {
-		t.Fatalf("expected 1 retained spare after initial fill, got %d", coldRetained)
-	}
-	p.fill(dial)
-	waitFor(4)
+	})
+	waitSize(t, p, 20)
 	p.mu.Lock()
 	now := time.Now()
-	retained := 0
 	for _, s := range p.ready {
 		s.born = now.Add(-spareLifetime - time.Second)
-		if s.fresh(now) {
-			retained++
-		}
-		if s.fresh(s.born.Add(hotLifetime)) || s.fresh(s.born.Add(-time.Second)) {
-			t.Error("invalid clock or age accepted")
+		if !s.retained || !s.fresh(now) || s.fresh(s.born.Add(hotLifetime)) || s.fresh(s.born.Add(-time.Second)) {
+			t.Error("invalid baseline age, retention or clock check")
 		}
 	}
 	p.mu.Unlock()
-	if retained != maxRetained || p.take() == nil || p.take() == nil || p.take() != nil {
-		t.Fatalf("expected exactly %d retained spares after burst idle, got %d", maxRetained, retained)
+	c := p.take()
+	if c == nil {
+		t.Fatal("missing retained connection")
+	}
+	defer c.Close()
+	waitSize(t, p, 20)
+	p.close()
+	if !socketUsable(c) || len(conns) != 0 {
+		t.Fatal("handed-off connection was closed or not replenished")
+	}
+}
+
+func TestWaylineTakeDuringRefresh(t *testing.T) {
+	p := newSparePool(1)
+	defer stopPools(t, p)
+	a, _ := pair(t)
+	b, _ := pair(t)
+	sockets := make(chan net.Conn, 1)
+	sockets <- a
+	var calls atomic.Int32
+	p.fill(func(ctx context.Context) (net.Conn, error) {
+		calls.Add(1)
+		select {
+		case c := <-sockets:
+			return c, nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	})
+	waitSize(t, p, 1)
+	p.mu.Lock()
+	old := p.ready[0]
+	p.mu.Unlock()
+	p.refresh(old)
+	until(t, func() bool { return calls.Load() == 2 })
+	if len(spareBudget) != 2 {
+		t.Fatal("replacement was not charged")
+	}
+	c := p.take()
+	if c != a || len(spareBudget) != 1 {
+		t.Fatal("original unavailable during advance refresh")
+	}
+	defer c.Close()
+	sockets <- b
+	waitSize(t, p, 1)
+	p.close()
+	if !socketUsable(c) || calls.Load() != 2 {
+		t.Fatal("late callback closed a handed-off socket or duplicated a dial")
 	}
 }

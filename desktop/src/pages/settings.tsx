@@ -3,7 +3,7 @@ import {
   GitHub,
   HelpOutlineRounded,
 } from '@mui/icons-material'
-import { Box, ButtonGroup, IconButton, Grid } from '@mui/material'
+import { Box, IconButton } from '@mui/material'
 import { useLockFn } from 'ahooks'
 import { useTranslation } from 'react-i18next'
 
@@ -45,6 +45,7 @@ const SettingPage = () => {
       {(searchHeader, results, hidden) => (
         <BasePage
           title={t('settings.page.title')}
+          contentStyle={{ maxWidth: 1024 }}
           header={
             <Box
               sx={{
@@ -55,90 +56,52 @@ const SettingPage = () => {
               }}
             >
               {searchHeader}
-              <ButtonGroup
-                variant="contained"
+              <Box
+                role="group"
+                className="settings-tools"
                 aria-label={t('settings.page.actionsGroupLabel')}
               >
                 <IconButton
-                  size="medium"
+                  size="small"
                   color="inherit"
                   title={t('settings.page.actions.manual')}
                   onClick={toGithubDoc}
                 >
-                  <HelpOutlineRounded fontSize="inherit" />
+                  <HelpOutlineRounded fontSize="small" />
                 </IconButton>
                 <IconButton
-                  size="medium"
+                  size="small"
                   color="inherit"
                   title="GitHub Issues"
                   onClick={toIssues}
                 >
-                  <BugReportOutlined fontSize="inherit" />
+                  <BugReportOutlined fontSize="small" />
                 </IconButton>
 
                 <IconButton
-                  size="medium"
+                  size="small"
                   color="inherit"
                   title={t('settings.page.actions.github')}
                   onClick={toGithubRepo}
                 >
-                  <GitHub fontSize="inherit" />
+                  <GitHub fontSize="small" />
                 </IconButton>
-              </ButtonGroup>
+              </Box>
             </Box>
           }
         >
           {results}
           {!hidden && <SettingWayline />}
-          <Grid
-            container
-            spacing={1.5}
-            columns={{ xs: 6, sm: 6, md: 12 }}
-            sx={{ display: hidden ? 'none' : undefined }}
-          >
-            <Grid size={6}>
-              <Box
-                sx={{
-                  borderRadius: '20px',
-                  boxShadow: 'var(--panel-shadow)',
-                  marginBottom: 1.5,
-                  bgcolor: 'background.paper',
-                }}
-              >
-                <SettingSystem onError={onError} />
-              </Box>
-              <Box
-                sx={{
-                  borderRadius: '20px',
-                  boxShadow: 'var(--panel-shadow)',
-                  bgcolor: 'background.paper',
-                }}
-              >
-                <SettingClash onError={onError} />
-              </Box>
-            </Grid>
-            <Grid size={6}>
-              <Box
-                sx={{
-                  borderRadius: '20px',
-                  boxShadow: 'var(--panel-shadow)',
-                  marginBottom: 1.5,
-                  bgcolor: 'background.paper',
-                }}
-              >
-                <SettingVergeBasic onError={onError} />
-              </Box>
-              <Box
-                sx={{
-                  borderRadius: '20px',
-                  boxShadow: 'var(--panel-shadow)',
-                  bgcolor: 'background.paper',
-                }}
-              >
-                <SettingVergeAdvanced onError={onError} />
-              </Box>
-            </Grid>
-          </Grid>
+          <div className="settings-groups" hidden={hidden}>
+            <div>
+              <SettingSystem onError={onError} />
+              <SettingClash onError={onError} />
+            </div>
+            <div>
+              <SettingVergeBasic onError={onError} />
+              <SettingVergeAdvanced onError={onError} />
+            </div>
+          </div>
         </BasePage>
       )}
     </SettingsSearch>

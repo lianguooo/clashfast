@@ -21,7 +21,7 @@ export const BasePage: React.FC<Props> = (props) => {
           <Typography
             component="h1"
             sx={{
-              fontSize: 'clamp(20px, 2.1vw, 25px)',
+              fontSize: 'clamp(18px, 1.9vw, 22px)',
               fontWeight: 700,
               lineHeight: 1.3,
               letterSpacing: '-0.025em',

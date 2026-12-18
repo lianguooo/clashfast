@@ -18,12 +18,12 @@ const (
 	spareLifetime = 25 * time.Second
 	// 活跃出口常备热连接的存活时间（覆盖阅读/AI 思考间隙）
 	hotLifetime = 75 * time.Second
+	// 在到期前尝试预拨，只有真实成功才替换旧连接。
+	refreshLead = 3 * time.Second
 	// 活跃空闲自动保活窗口：超过该时长无业务使用（或系统休眠跨时钟）即停止自动续期，避免后台空耗
 	keepAliveWindow = 10 * time.Minute
-	// 单个活跃出口最多保留的常备热连接数量（支持空闲后双并发首包同时命中热池）
-	maxRetained = 2
-	// 单次成功后的默认目标。突发按最近两秒真实成功次数扩容，单节点也可使用整个预算。
-	baseSpares = 10
+	// 最近 10 分钟有真实业务成功的出口保持 20 条常备；超出部分随 2 秒热度扩缩。
+	baseSpares = 20
 	heatWindow = 2 * time.Second
 	// 全部出口的在建和就绪总额，前台业务连接不计入。
 	maxTotal = 300
@@ -54,11 +54,14 @@ func (s *spare) releaseSlot() {
 }
 
 type spare struct {
-	conn     net.Conn
-	born     time.Time
-	timer    *time.Timer
-	retained bool
-	reserved bool
+	conn      net.Conn
+	born      time.Time
+	renewAt   time.Time
+	timer     *time.Timer
+	refresh   *time.Timer
+	replacing bool
+	retained  bool
+	reserved  bool
 }
 
 // All pools share one short accounting lock. No socket I/O, cancellation or
@@ -76,21 +79,24 @@ var spareQueue = spareScheduler{owners: make(map[*sparePool]struct{})}
 
 type sparePool struct {
 	*spareScheduler
-	hits      atomic.Uint64
-	misses    atomic.Uint64
-	queued    *list.Element
-	goal      int
-	ctx       context.Context
-	cancel    context.CancelFunc
-	limit     int
-	dialing   int
-	ready     []*spare
-	holdUntil time.Time
-	lastUse   time.Time
-	recent    []time.Time
-	hot       bool
-	failures  int
-	closed    bool
+	hits          atomic.Uint64
+	misses        atomic.Uint64
+	queued        *list.Element
+	goal          int
+	ctx           context.Context
+	cancel        context.CancelFunc
+	limit         int
+	dialing       int
+	replacing     int // subset of dialing whose original socket is still ready
+	refreshPaused bool
+	ready         []*spare
+	holdUntil     time.Time
+	lastUse       time.Time
+	recent        []time.Time
+	canBorrow     bool
+	idleTimer     *time.Timer
+	failures      int
+	closed        bool
 	// 最近一次业务拨号闭包，供活跃空闲窗口内到期自动续建常备连接
 	lastDial func(context.Context) (net.Conn, error)
 }
@@ -153,7 +159,7 @@ func (p *sparePool) recentlyActive(now time.Time) bool {
 // reservation until it is either released or transferred to a replacement.
 func (p *sparePool) unlink(i int) *spare {
 	s := p.ready[i]
-	s.timer.Stop()
+	p.stopTimers(s)
 	copy(p.ready[i:], p.ready[i+1:])
 	p.ready[len(p.ready)-1] = nil
 	p.ready = p.ready[:len(p.ready)-1]
@@ -163,12 +169,34 @@ func (p *sparePool) unlink(i int) *spare {
 	return s
 }
 
+func (p *sparePool) stopTimers(s *spare) {
+	s.timer.Stop()
+	if s.refresh != nil {
+		s.refresh.Stop()
+	}
+	if s.replacing {
+		s.replacing = false
+		p.replacing--
+	}
+}
+
+// A refresh in progress consumes a real slot but cannot cover a separate
+// missing connection until the old socket is taken or expires.
+func (p *sparePool) inventory() int {
+	return len(p.ready) + p.dialing - p.replacing
+}
+
 // take never waits for capacity or a dial. Prefer spending shorter-lived
-// burst connections before the one or two retained connections.
+// burst connections before retained connections. Bound the probe loop to
+// the original inventory even if an asynchronous refill keeps arriving.
 func (p *sparePool) take() net.Conn {
+	remaining := -1
 	for {
 		p.mu.Lock()
-		if p.closed || len(p.ready) == 0 {
+		if remaining < 0 {
+			remaining = len(p.ready)
+		}
+		if p.closed || len(p.ready) == 0 || remaining == 0 {
 			p.mu.Unlock()
 			return nil
 		}
@@ -180,7 +208,9 @@ func (p *sparePool) take() net.Conn {
 			}
 		}
 		s := p.unlink(idx)
+		remaining--
 		s.releaseSlot()
+		p.maintain(time.Now())
 		p.wake()
 		p.mu.Unlock()
 		if s.fresh(time.Now()) && socketUsable(s.conn) {
@@ -190,8 +220,8 @@ func (p *sparePool) take() net.Conn {
 	}
 }
 
-// Only a final retained socket may renew during the idle window. An expiring
-// burst never restarts a ten-connection chain.
+// Release the expired slot first. Baseline maintenance may use free capacity
+// only; it cannot borrow from a peer or renew the short-lived burst surplus.
 func (p *sparePool) expire(s *spare) {
 	p.mu.Lock()
 	for i, item := range p.ready {
@@ -201,10 +231,18 @@ func (p *sparePool) expire(s *spare) {
 		p.unlink(i)
 		s.releaseSlot()
 		now := time.Now()
-		if s.retained && p.failures == 0 && p.dialing+len(p.ready) == 0 && p.recentlyActive(now) && p.lastDial != nil && !now.Before(p.holdUntil) {
-			p.goal = 1
-			p.enqueue()
+		// A burst can overlap a rotation when the budget is exhausted.
+		// Preserve staggered retention instead of letting the entire burst
+		// expire at once. The promoted socket keeps its original birth time.
+		if s.retained && len(p.ready) >= p.retainedCap() && p.recentlyActive(now) {
+			for _, candidate := range p.ready {
+				if !candidate.retained && candidate.fresh(now) && candidate.timer.Stop() {
+					p.arm(candidate, true)
+					break
+				}
+			}
 		}
+		p.maintain(now)
 		p.wake()
 		p.mu.Unlock()
 		_ = s.conn.Close()
@@ -228,11 +266,10 @@ func (p *sparePool) heat(now time.Time) int {
 }
 
 func (p *sparePool) target(now time.Time) int {
-	p.hot = inWindow(p.lastUse, now, heatWindow)
-	p.lastUse = now
-	if !p.hot {
+	if !inWindow(p.lastUse, now, heatWindow) {
 		p.recent = p.recent[:0]
 	}
+	p.lastUse = now
 	if p.heat(now) == maxTotal {
 		p.recent = p.recent[1:]
 	}
@@ -241,10 +278,69 @@ func (p *sparePool) target(now time.Time) int {
 }
 
 func (p *sparePool) retainedCap() int {
-	if p.hot {
-		return wvMin(p.limit, maxRetained)
+	return wvMin(p.limit, baseSpares)
+}
+
+// Fit each new retained connection into the latest free one-second slot
+// before its hard lifetime. The first wave rolls over between seconds 56 and
+// 75, then each staggered replacement can normally live the entire 75s.
+func (p *sparePool) renewalTime(now time.Time) time.Time {
+	latest := now.Add(hotLifetime)
+	var booked [baseSpares]bool
+	for _, s := range p.ready {
+		if !s.retained {
+			continue
+		}
+		i := int(latest.Sub(s.renewAt).Round(time.Second) / time.Second)
+		if i >= 0 && i < len(booked) {
+			booked[i] = true
+		}
 	}
-	return 1
+	for i, busy := range booked {
+		if !busy {
+			return latest.Add(-time.Duration(i) * time.Second)
+		}
+	}
+	return latest
+}
+
+func (p *sparePool) arm(s *spare, retained bool) {
+	s.renewAt = s.born.Add(spareLifetime)
+	if retained {
+		s.renewAt = p.renewalTime(s.born)
+		s.refresh = time.AfterFunc(time.Until(s.renewAt)-refreshLead, func() { p.refresh(s) })
+	}
+	s.retained = retained
+	s.timer = time.AfterFunc(time.Until(s.renewAt), func() { p.expire(s) })
+}
+
+// Try once using only free headroom. The original hard expiry stays armed
+// through the handshake. A full budget simply uses normal expiry and refill.
+func (p *sparePool) refresh(old *spare) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := time.Now()
+	if p.closed || !old.reserved || old.replacing || p.refreshPaused || p.failures != 0 ||
+		p.lastDial == nil || !p.recentlyActive(now) || now.Before(p.holdUntil) || !now.Before(old.renewAt) ||
+		p.dialing >= maxOpening || p.waiters.Len() != 0 || !reserveSpare() {
+		return
+	}
+	old.replacing = true
+	p.replacing++
+	p.dialing++
+	go p.open(p.ctx, p.lastDial, nil, old)
+}
+
+// Ensure a baseline without increasing the heat or starting a second
+// speculative transfer. A failed wave needs a fresh business success.
+func (p *sparePool) maintain(now time.Time) {
+	if p.closed || p.lastDial == nil || p.failures != 0 || now.Before(p.holdUntil) || !p.recentlyActive(now) {
+		return
+	}
+	if p.inventory() < p.retainedCap() {
+		p.goal = wvMax(p.goal, p.retainedCap())
+		p.enqueue()
+	}
 }
 
 // fill is called only after the foreground VLESS stream is established.
@@ -257,37 +353,24 @@ func (p *sparePool) fill(dial func(context.Context) (net.Conn, error)) {
 		return
 	}
 	goal := p.target(now)
+	if p.idleTimer == nil {
+		p.idleTimer = time.AfterFunc(keepAliveWindow, p.checkIdle)
+	}
 	if now.Before(p.holdUntil) {
 		return
 	}
+	if p.ctx == nil {
+		p.ctx, p.cancel = context.WithCancel(context.Background())
+	}
 	p.lastDial = dial
 	p.goal = goal
-	if p.hot {
-		// A second use can arrive after the initial ten are already ready.
-		// Promote an existing spare rather than opening an eleventh.
-		missing := p.retainedCap()
-		for _, s := range p.ready {
-			if s.retained {
-				missing--
-			}
-		}
-		for _, s := range p.ready {
-			if missing <= 0 {
-				break
-			}
-			if !s.retained && s.timer.Stop() {
-				s.retained = true
-				s.timer.Reset(time.Until(s.born.Add(hotLifetime)))
-				missing--
-			}
-		}
-	}
+	p.canBorrow = p.inventory() < goal
 	p.enqueue()
 	p.wake()
 }
 
 func (p *sparePool) wantsSlot() bool {
-	return !p.closed && p.lastDial != nil && p.dialing < maxOpening && p.dialing+len(p.ready) < p.goal
+	return !p.closed && p.lastDial != nil && p.dialing < maxOpening && p.inventory() < p.goal
 }
 
 // Queue only a single entry per pool. On a full budget, one pass attempts
@@ -326,19 +409,17 @@ func (q *spareScheduler) dispatch() {
 		p := front.Value.(*sparePool)
 		now := time.Now()
 		heat := p.heat(now)
-		// An old backlog must not recreate an expired burst. A slow first
-		// wave may still complete the baseline up to its ordinary lifetime.
+		// A queued request can finish the baseline throughout the active
+		// window. Only fresh foreground demand can borrow or grow a burst.
 		if !p.recentlyActive(now) || now.Before(p.holdUntil) {
 			p.goal = 0
-		} else if !inWindow(p.lastUse, now, spareLifetime) {
-			p.goal = wvMin(p.goal, 1)
 		} else {
 			p.goal = wvMin(p.goal, wvMax(baseSpares, heat))
 		}
 		for p.wantsSlot() {
 			var victim *spare
 			if !reserveSpare() {
-				if heat > 0 {
+				if heat > 0 && p.canBorrow {
 					victim = p.donate(now, heat)
 				}
 				if victim == nil {
@@ -346,7 +427,10 @@ func (q *spareScheduler) dispatch() {
 				}
 			}
 			p.dialing++
-			go p.open(p.lastDial, victim)
+			go p.open(p.ctx, p.lastDial, victim, nil)
+		}
+		if p.inventory() >= p.goal {
+			p.canBorrow = false
 		}
 		if p.wantsSlot() {
 			q.waiters.MoveToBack(front)
@@ -362,7 +446,7 @@ func (q *spareScheduler) dispatch() {
 // baseline is weighted by successes per available socket. Compare shares
 // after transfer so two equally busy exits converge rather than oscillate.
 func (p *sparePool) donate(now time.Time, heat int) *spare {
-	have := len(p.ready) + p.dialing
+	have := p.inventory()
 	var donor *sparePool
 	bestHeat := maxTotal + 1
 	bestSize := 0
@@ -395,7 +479,7 @@ func (p *sparePool) donate(now time.Time, heat int) *spare {
 		}
 		rank := 0
 		if idx < 0 {
-			if demand != 0 || (size == 1 && have != 0) {
+			if size == 1 && (demand != 0 || have != 0) {
 				continue
 			}
 			idx = 0
@@ -420,17 +504,20 @@ func (p *sparePool) donate(now time.Time, heat int) *spare {
 	}
 	s := donor.unlink(index)
 	s.reserved = false // the recipient's pending dial inherits this token
-	// A completion belonging to the old burst cannot reclaim what it gave.
-	donor.goal = wvMin(donor.goal, len(donor.ready)+donor.dialing)
+	// Return to the queue for unused capacity, never for another transfer.
+	// A new foreground success is required to borrow again.
+	donor.canBorrow = false
+	donor.goal = 0
 	donor.dequeue()
+	donor.maintain(now)
 	return s
 }
 
-func (p *sparePool) open(dial func(context.Context) (net.Conn, error), victim *spare) {
+func (p *sparePool) open(generation context.Context, dial func(context.Context) (net.Conn, error), victim, replacement *spare) {
 	if victim != nil {
 		_ = victim.conn.Close()
 	}
-	ctx, cancel := context.WithTimeout(p.ctx, 6*time.Second)
+	ctx, cancel := context.WithTimeout(generation, 6*time.Second)
 	var c net.Conn
 	err := ctx.Err()
 	if err == nil {
@@ -442,13 +529,27 @@ func (p *sparePool) open(dial func(context.Context) (net.Conn, error), victim *s
 	cancel()
 	p.mu.Lock()
 	p.dialing--
+	replace := replacement != nil && replacement.replacing
+	if replace {
+		replacement.replacing = false
+		p.replacing--
+	}
 	now := time.Now()
-	if p.closed || err != nil || c == nil {
+	if p.closed || generation != p.ctx || err != nil || c == nil {
 		<-spareBudget
-		if !p.closed {
+		if generation != p.ctx {
+			// An idle-window cancellation must not penalize a reactivated pool.
+			p.enqueue()
+		} else if replacement != nil {
+			// Keep the old socket until expiry. If it was already consumed or
+			// expired, retry as a regular refill. Normal failures back off.
+			p.refreshPaused = true
+			p.maintain(now)
+		} else if !p.closed {
 			p.failures = wvMin(p.failures+1, 5)
 			p.holdUntil = now.Add(time.Second << (p.failures - 1))
 			p.goal = 0
+			p.canBorrow = false
 			p.dequeue()
 		}
 		p.wake()
@@ -460,6 +561,22 @@ func (p *sparePool) open(dial func(context.Context) (net.Conn, error), victim *s
 	}
 	if !now.Before(p.holdUntil) {
 		p.failures = 0
+		if replacement == nil {
+			p.refreshPaused = false
+		}
+	}
+	var replaced net.Conn
+	if replace {
+		// A handoff, expiry or donation clears replacing before releasing
+		// the lock. Only a socket still owned by this pool may be closed.
+		for i, s := range p.ready {
+			if s == replacement {
+				p.unlink(i)
+				s.releaseSlot()
+				replaced = s.conn
+				break
+			}
+		}
 	}
 	retained := 0
 	for _, s := range p.ready {
@@ -467,13 +584,33 @@ func (p *sparePool) open(dial func(context.Context) (net.Conn, error), victim *s
 			retained++
 		}
 	}
-	s := &spare{reserved: true, conn: c, born: now, retained: retained < p.retainedCap()}
-	s.timer = time.AfterFunc(s.lifetime(), func() { p.expire(s) })
+	s := &spare{reserved: true, conn: c, born: now}
+	p.arm(s, retained < p.retainedCap())
 	p.ready = append(p.ready, s)
 	p.owners[p] = struct{}{}
 	p.enqueue()
 	p.wake()
 	p.mu.Unlock()
+	if replaced != nil {
+		_ = replaced.Close()
+	}
+}
+
+// The timer only advances on actual use. Idle expiry is reversible, unlike
+// retirement on a config change. Both paths cancel queued and in-flight work.
+func (p *sparePool) checkIdle() {
+	p.mu.Lock()
+	if p.closed || p.idleTimer == nil {
+		p.mu.Unlock()
+		return
+	}
+	now := time.Now()
+	if p.recentlyActive(now) {
+		p.idleTimer.Reset(keepAliveWindow - now.Sub(p.lastUse))
+		p.mu.Unlock()
+		return
+	}
+	p.drainLocked()
 }
 
 func (p *sparePool) close() {
@@ -486,19 +623,38 @@ func (p *sparePool) close() {
 		return
 	}
 	p.closed = true
+	p.drainLocked()
+}
+
+// drainLocked releases the scheduler lock before cancellation and socket I/O.
+func (p *sparePool) drainLocked() {
+	if p.idleTimer != nil {
+		p.idleTimer.Stop()
+		p.idleTimer = nil
+	}
+	cancel := p.cancel
+	p.ctx, p.cancel = nil, nil
 	p.lastDial = nil
 	p.goal = 0
+	p.canBorrow = false
+	p.lastUse = time.Time{}
+	p.recent = nil
+	p.holdUntil = time.Time{}
+	p.failures = 0
+	p.refreshPaused = false
 	p.dequeue()
 	delete(p.owners, p)
 	items := p.ready
 	p.ready = nil
 	for _, s := range items {
-		s.timer.Stop()
+		p.stopTimers(s)
 		s.releaseSlot()
 	}
 	p.wake()
 	p.mu.Unlock()
-	p.cancel()
+	if cancel != nil {
+		cancel()
+	}
 	for _, s := range items {
 		_ = s.conn.Close()
 	}

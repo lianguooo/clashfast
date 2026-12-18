@@ -1,4 +1,4 @@
-import { CloseRounded } from '@mui/icons-material'
+import { CloseRounded, SearchRounded } from '@mui/icons-material'
 import {
   GlobalStyles,
   Box,
@@ -215,7 +215,26 @@ export function SettingsSearch({
       <TextField
         inputRef={inputRef}
         size="small"
-        label={t('settings.search.placeholder')}
+        placeholder={t('settings.search.placeholder')}
+        slotProps={{
+          htmlInput: { 'aria-label': t('settings.search.placeholder') },
+          input: {
+            startAdornment: (
+              <SearchRounded
+                sx={{ fontSize: 18, color: 'text.secondary', mr: 0.75 }}
+              />
+            ),
+            sx: {
+              borderRadius: '18px',
+              fontSize: 13,
+              height: 32,
+              width: 'clamp(150px, 20vw, 220px)',
+              bgcolor: 'var(--panel-color)',
+              pl: 1.25,
+              '& fieldset': { borderColor: 'transparent' },
+            },
+          },
+        }}
         value={query}
         onChange={(e) => changeQuery(e.target.value)}
         onKeyDown={(e) => {

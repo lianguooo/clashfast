@@ -323,7 +323,7 @@ impl IVerge {
             pause_render_traffic_stats_on_blur: Some(true),
             #[cfg(target_os = "macos")]
             tray_icon: Some("monochrome".into()),
-            menu_icon: Some("monochrome".into()),
+            menu_icon: Some("colorful".into()),
             notice_position: Some("top-right".into()),
             collapse_navbar: Some(false),
             common_tray_icon: Some(false),

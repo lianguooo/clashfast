@@ -15,7 +15,7 @@ import {
 import { restartCore } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 
-import { EnhancedCard } from './enhanced-card'
+import { CardDetails, EnhancedCard } from './enhanced-card'
 
 // 将毫秒转换为时:分:秒格式的函数
 const formatUptime = (uptimeMs: number) => {
@@ -59,8 +59,8 @@ export const ClashInfoCard = () => {
     if (!clashConfig) return null
 
     return (
-      <Stack spacing={1.5}>
-        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+      <CardDetails>
+        <Stack direction="row">
           <Typography variant="body2" color="text.secondary">
             {t('home.components.clashInfo.fields.coreVersion')}
           </Typography>
@@ -69,7 +69,7 @@ export const ClashInfoCard = () => {
           </Typography>
         </Stack>
         <Divider />
-        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+        <Stack direction="row">
           <Typography variant="body2" color="text.secondary">
             {t('home.components.clashInfo.fields.systemProxyAddress')}
           </Typography>
@@ -78,7 +78,7 @@ export const ClashInfoCard = () => {
           </Typography>
         </Stack>
         <Divider />
-        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+        <Stack direction="row">
           <Typography variant="body2" color="text.secondary">
             {t('home.components.clashInfo.fields.mixedPort')}
           </Typography>
@@ -87,7 +87,7 @@ export const ClashInfoCard = () => {
           </Typography>
         </Stack>
         <Divider />
-        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+        <Stack direction="row">
           <Typography variant="body2" color="text.secondary">
             {t('home.components.clashInfo.fields.uptime')}
           </Typography>
@@ -96,7 +96,7 @@ export const ClashInfoCard = () => {
           </Typography>
         </Stack>
         <Divider />
-        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+        <Stack direction="row">
           <Typography variant="body2" color="text.secondary">
             {t('home.components.clashInfo.fields.rulesCount')}
           </Typography>
@@ -104,7 +104,7 @@ export const ClashInfoCard = () => {
             {rules.length}
           </Typography>
         </Stack>
-      </Stack>
+      </CardDetails>
     )
   }, [
     clashConfig,

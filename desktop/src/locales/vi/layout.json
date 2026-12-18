@@ -12,6 +12,7 @@
         "settings": "Cài đặt"
       },
       "menu": {
+        "search": "Tìm trang",
         "reorderMode": "Chế độ sắp xếp menu",
         "restoreDefaultOrder": "Khôi phục thứ tự mặc định",
         "unlock": "Mở khoá thứ tự menu",

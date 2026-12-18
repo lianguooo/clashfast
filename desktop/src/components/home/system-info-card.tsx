@@ -19,7 +19,7 @@ import { showNotice } from '@/services/notice-service'
 import { useQuery } from '@/services/query-client'
 import { version as appVersion } from '@root/package.json'
 
-import { EnhancedCard } from './enhanced-card'
+import { CardDetails, EnhancedCard } from './enhanced-card'
 
 const getOsInfo = async () => {
   const info = await getSystemInfo()
@@ -40,7 +40,6 @@ export const SystemInfoCard = () => {
   const { runningMode, isAdminMode, isSidecarMode, mutateSystemState } =
     useSystemState()
   const { installServiceAndRestartCore } = useServiceInstaller()
-
 
   const { data: osInfo = '' } = useQuery({
     queryKey: ['getSystemInfo'],
@@ -155,7 +154,7 @@ export const SystemInfoCard = () => {
     <EnhancedCard
       title={t('home.components.systemInfo.title')}
       icon={<InfoOutlined />}
-      iconColor="error"
+      iconColor="neutral"
       action={
         <IconButton
           size="small"
@@ -166,8 +165,8 @@ export const SystemInfoCard = () => {
         </IconButton>
       }
     >
-      <Stack spacing={1.5}>
-        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+      <CardDetails>
+        <Stack direction="row">
           <Typography variant="body2" color="text.secondary">
             {t('home.components.systemInfo.fields.osInfo')}
           </Typography>
@@ -176,10 +175,7 @@ export const SystemInfoCard = () => {
           </Typography>
         </Stack>
         <Divider />
-        <Stack
-          direction="row"
-          sx={{ justifyContent: 'space-between', alignItems: 'center' }}
-        >
+        <Stack direction="row">
           <Typography variant="body2" color="text.secondary">
             {t('home.components.systemInfo.fields.autoLaunch')}
           </Typography>
@@ -194,15 +190,12 @@ export const SystemInfoCard = () => {
               color={autoLaunchEnabled ? 'success' : 'default'}
               variant={autoLaunchEnabled ? 'filled' : 'outlined'}
               onClick={toggleAutoLaunch}
-              sx={{ cursor: 'pointer' }}
+              sx={{ cursor: 'pointer', borderRadius: '6px', height: 22 }}
             />
           </Stack>
         </Stack>
         <Divider />
-        <Stack
-          direction="row"
-          sx={{ justifyContent: 'space-between', alignItems: 'center' }}
-        >
+        <Stack direction="row">
           <Typography variant="body2" color="text.secondary">
             {t('home.components.systemInfo.fields.runningMode')}
           </Typography>
@@ -216,7 +209,7 @@ export const SystemInfoCard = () => {
           </Typography>
         </Stack>
         <Divider />
-        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+        <Stack direction="row">
           <Typography variant="body2" color="text.secondary">
             {t('home.components.systemInfo.fields.vergeVersion')}
           </Typography>
@@ -224,7 +217,7 @@ export const SystemInfoCard = () => {
             v{appVersion}
           </Typography>
         </Stack>
-      </Stack>
+      </CardDetails>
     </EnhancedCard>
   )
 }

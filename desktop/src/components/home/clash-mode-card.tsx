@@ -12,6 +12,8 @@ import { CLASH_MODES, type ClashMode } from '@/hooks/clash-mode'
 import { useClashModeController } from '@/hooks/use-clash-mode-controller'
 import type { TranslationKey } from '@/types/generated/i18n-keys'
 
+import { DashboardIcon } from './enhanced-card'
+
 const MODE_META: Record<
   ClashMode,
   { label: TranslationKey; description: TranslationKey }
@@ -55,20 +57,21 @@ export const ClashModeCard = () => {
         flexWrap: 'wrap',
         columnGap: 1,
         rowGap: 0.75,
-        p: 1.25,
+        px: 1.75,
+        py: 1,
       }}
     >
       <Tooltip title={modeDescription} arrow>
         <Box
           sx={{
             display: 'flex',
-            px: 0.75,
             alignItems: 'center',
-            gap: 0.75,
-            color: 'text.secondary',
+            gap: 1,
           }}
         >
-          <AltRouteRounded fontSize="small" />
+          <DashboardIcon color="secondary">
+            <AltRouteRounded />
+          </DashboardIcon>
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
             {t('home.page.cards.proxyMode')}
           </Typography>
@@ -77,7 +80,15 @@ export const ClashModeCard = () => {
       <Box
         role="group"
         aria-label={t('home.page.cards.proxyMode')}
-        sx={{ display: 'flex', gap: 0.5, flex: '1 1 225px', minWidth: 0 }}
+        sx={{
+          display: 'flex',
+          gap: 0.25,
+          flex: '1 1 228px',
+          minWidth: 0,
+          borderRadius: '8px',
+          bgcolor: 'var(--inset-color)',
+          p: '3px',
+        }}
       >
         {CLASH_MODES.map((mode) => {
           const active = mode === currentMode
@@ -90,20 +101,20 @@ export const ClashModeCard = () => {
                   minWidth: 0,
                   flex: 1,
                   gap: 0.5,
-                  minHeight: 38,
-                  px: 0.6,
-                  py: 0.75,
-                  color: active ? 'primary.contrastText' : 'text.secondary',
-                  bgcolor: active ? 'primary.main' : 'var(--inset-color)',
-                  borderRadius: active ? '22px' : '12px',
-                  fontSize: 13,
-                  fontWeight: active ? 650 : 550,
+                  minHeight: 28,
+                  px: 0.5,
+                  py: 0.375,
+                  color: active ? 'primary.contrastText' : 'text.primary',
+                  bgcolor: active ? 'primary.main' : 'transparent',
+                  borderRadius: '6px',
+                  fontSize: 12,
+                  fontWeight: active ? 600 : 500,
                   overflowWrap: 'anywhere',
-                  transition: 'background-color .2s, border-radius .2s',
+                  transition: 'background-color .15s',
                   '&:hover': {
                     bgcolor: active ? 'primary.main' : 'action.selected',
                   },
-                  '& svg': { fontSize: 17 },
+                  '& svg': { fontSize: 15 },
                 }}
               >
                 {MODE_ICONS[mode]}

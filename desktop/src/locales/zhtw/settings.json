@@ -1,5 +1,6 @@
 {
   "page": {
+    "description": "管理網路連線、應用程式分流和介面偏好。",
     "actions": {
       "manual": "使用手冊",
       "telegram": "Telegram 頻道",
@@ -157,7 +158,7 @@
   "components": {
     "verge": {
       "basic": {
-        "title": "Verge 基礎設定",
+        "title": "基礎設定",
         "actions": {
           "browse": "瀏覽"
         },
@@ -180,18 +181,18 @@
         }
       },
       "advanced": {
-        "title": "Verge 進階設定",
+        "title": "進階設定",
         "tooltips": {
           "backupInfo": "支援本機或 WebDAV 方式備份配置檔案",
           "openConfDir": "如果軟體執行異常，!備份!並刪除此資料夾下的所有檔案，重新啟動軟體",
           "liteMode": "關閉圖形介面，僅保留內核執行"
         },
         "actions": {
-          "copyVersion": "複製Verge版本號"
+          "copyVersion": "複製clashfast版本號"
         },
         "notifications": {
           "latestVersion": "目前已是最新版本",
-          "versionCopied": "Verge版本已複製到剪貼簿"
+          "versionCopied": "clashfast版本已複製到剪貼簿"
         },
         "fields": {
           "backupSetting": "備份設定",
@@ -204,7 +205,7 @@
           "liteModeSettings": "輕量模式設定",
           "exit": "離開",
           "exportDiagnostics": "匯出診斷資訊",
-          "vergeVersion": "Verge 版本"
+          "vergeVersion": "clashfast 版本"
         }
       },
       "theme": {

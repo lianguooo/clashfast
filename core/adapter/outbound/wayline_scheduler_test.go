@@ -67,9 +67,9 @@ func TestWaylineFirstUseAndGlobalLimit(t *testing.T) {
 	defer stopPools(t, p, next)
 	var d testDials
 	p.fill(d.dial)
-	waitSize(t, p, 10)
-	if d.calls.Load() != 10 {
-		t.Fatal("one business success did not fill exactly ten")
+	waitSize(t, p, 20)
+	if d.calls.Load() != 20 {
+		t.Fatal("one business success did not fill exactly twenty")
 	}
 	for i := 0; i < 400; i++ {
 		p.fill(d.dial)
@@ -79,9 +79,9 @@ func TestWaylineFirstUseAndGlobalLimit(t *testing.T) {
 		t.Fatal("single pool not able to use whole budget")
 	}
 	next.fill(d.dial)
-	waitSize(t, next, 10)
-	waitSize(t, p, 290)
-	if len(spareBudget) != 300 || d.closed.Load() != 10 || d.calls.Load() != 310 {
+	waitSize(t, next, 20)
+	waitSize(t, p, 280)
+	if len(spareBudget) != 300 || d.closed.Load() != 20 || d.calls.Load() != 320 {
 		t.Fatal("incorrect transfer under pressure", len(spareBudget), d.closed.Load(), d.calls.Load())
 	}
 	stopPools(t, p, next)
@@ -105,10 +105,10 @@ func TestWaylinePreferColdExcess(t *testing.T) {
 	cold.recent = []time.Time{cold.lastUse}
 	cold.mu.Unlock()
 	entrant.fill(e.dial)
-	waitSize(t, entrant, 10)
-	waitSize(t, cold, 140)
+	waitSize(t, entrant, 20)
+	waitSize(t, cold, 130)
 	waitSize(t, hot, 150)
-	if c.closed.Load() != 10 || h.closed.Load() != 0 || len(spareBudget) != 300 {
+	if c.closed.Load() != 20 || h.closed.Load() != 0 || len(spareBudget) != 300 {
 		t.Fatal("did not prefer idle surplus")
 	}
 }
@@ -232,33 +232,32 @@ func TestWaylineAsyncFailureStopsChain(t *testing.T) {
 	waitSize(t, p, 52)
 }
 
-func TestWaylineIdleTailOnlyRenewsOne(t *testing.T) {
+func TestWaylineBurstExpiresBackToTwenty(t *testing.T) {
 	p := newSparePool(maxTotal)
 	defer stopPools(t, p)
 	var d testDials
-	p.fill(d.dial)
-	waitSize(t, p, 10)
+	for i := 0; i < 27; i++ {
+		p.fill(d.dial)
+	}
+	waitSize(t, p, 27)
 	p.mu.Lock()
 	items := append([]*spare(nil), p.ready...)
-	p.lastUse = time.Now().Add(-hotLifetime)
+	p.lastUse = time.Now().Add(-spareLifetime)
+	p.recent = []time.Time{p.lastUse}
 	p.mu.Unlock()
 	for _, s := range items {
 		if !s.retained {
 			p.expire(s)
 		}
 	}
-	waitSize(t, p, 1)
-	if d.calls.Load() != 10 {
-		t.Fatal("ordinary expiry recreated burst")
+	waitSize(t, p, 20)
+	if d.calls.Load() != 27 {
+		t.Fatal("ordinary expiry recreated a burst")
 	}
-	for _, s := range items {
-		if s.retained {
-			p.expire(s)
-		}
-	}
-	waitSize(t, p, 1)
-	if d.calls.Load() != 11 {
-		t.Fatal("retention recreated full target")
+	p.expire(items[0])
+	waitSize(t, p, 20)
+	if d.calls.Load() != 28 {
+		t.Fatal("retained baseline did not renew")
 	}
 }
 
@@ -340,7 +339,7 @@ func TestWaylineSnapshotPreconnect(t *testing.T) {
 	b.misses.Add(1)
 	var d testDials
 	a.fill(d.dial)
-	waitSize(t, a, 10)
+	waitSize(t, a, 20)
 	b.fill(func(ctx context.Context) (net.Conn, error) {
 		<-ctx.Done()
 		return nil, ctx.Err()
@@ -352,7 +351,7 @@ func TestWaylineSnapshotPreconnect(t *testing.T) {
 	})
 	before := len(spareBudget)
 	capacity, rows := SnapshotPreconnect([]*Vless{nil, second, unused, first, retired})
-	if capacity != 300 || len(rows) != 5 || rows[1] != (PreconnectStats{Dialing: 4, Hits: 9, Misses: 1}) || rows[3] != (PreconnectStats{Ready: 10, Misses: 3}) {
+	if capacity != 300 || len(rows) != 5 || rows[1] != (PreconnectStats{Dialing: 4, Hits: 9, Misses: 1}) || rows[3] != (PreconnectStats{Ready: 20, Misses: 3}) {
 		t.Fatal("invalid preconnect snapshot", capacity, rows)
 	}
 	for _, i := range []int{0, 2, 4} {
@@ -360,7 +359,7 @@ func TestWaylineSnapshotPreconnect(t *testing.T) {
 			t.Fatal("unexpected inactive pool", i, rows[i])
 		}
 	}
-	if unused.warm.Load() != nil || len(spareBudget) != before || d.calls.Load() != 10 {
+	if unused.warm.Load() != nil || len(spareBudget) != before || d.calls.Load() != 20 {
 		t.Fatal("snapshot started a pool or changed the budget")
 	}
 	if capacity, empty := SnapshotPreconnect(nil); capacity != 300 || len(empty) != 0 {

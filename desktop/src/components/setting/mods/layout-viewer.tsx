@@ -355,7 +355,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
             primary={t('settings.components.verge.layout.fields.navIcon')}
           />
           <GuardState
-            value={verge?.menu_icon ?? 'monochrome'}
+            value={verge?.menu_icon ?? 'colorful'}
             onCatch={onError}
             onFormat={(e: any) => e.target.value}
             onChange={(value) => onChangeData({ menu_icon: value })}

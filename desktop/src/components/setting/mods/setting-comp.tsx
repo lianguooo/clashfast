@@ -57,7 +57,7 @@ export const SettingItem: React.FC<ItemProps> = ({
         {isLoading ? (
           <CircularProgress color="inherit" size={20} />
         ) : (
-          <ChevronRightRounded />
+          <ChevronRightRounded sx={{ fontSize: 20, color: 'text.disabled' }} />
         )}
       </ListItemButton>
     </ListItem>
@@ -80,10 +80,16 @@ export const SettingList: React.FC<{
   title: string
   children: ReactNode
 }> = ({ title, children }) => (
-  <List>
+  <List className="settings-group" disablePadding>
     <ListSubheader
       sx={[
-        { background: 'transparent', fontSize: '16px', fontWeight: '700' },
+        {
+          background: 'transparent',
+          fontSize: '14px',
+          fontWeight: 650,
+          lineHeight: 1.4,
+          py: 1.4,
+        },
         ({ palette }) => {
           return {
             color: palette.text.primary,

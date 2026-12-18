@@ -5,15 +5,15 @@ import getSystem from '@/utils/get-system'
 const OS = getSystem()
 
 export const defaultTheme = {
-  primary_color: '#066FE9',
-  secondary_color: '#4977AF',
-  primary_text: '#181C24',
-  secondary_text: '#4D586A',
+  primary_color: '#0668DC',
+  secondary_color: '#336FA8',
+  primary_text: '#1C1C1E',
+  secondary_text: '#68686D',
   info_color: '#166FC9',
   error_color: '#BF3142',
   warning_color: '#A65408',
   success_color: '#157842',
-  background_color: '#EFF0F3',
+  background_color: '#FFFFFF',
   font_family: `-apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", Roboto, Arial, sans-serif, "Apple Color Emoji"${
     OS === 'windows' ? ', twemoji mozilla' : ''
   }`,
@@ -21,11 +21,11 @@ export const defaultTheme = {
 
 export const defaultDarkTheme = {
   ...defaultTheme,
-  primary_color: '#87BCFF',
+  primary_color: '#79B9FF',
   secondary_color: '#94ABC8',
-  primary_text: '#F1F3FA',
-  secondary_text: '#BAC2D0',
-  background_color: '#171A21',
+  primary_text: '#F5F5F7',
+  secondary_text: '#B7B7BE',
+  background_color: '#1B1B1D',
   info_color: '#83BCFF',
   error_color: '#FF95A3',
   warning_color: '#FAC17A',
@@ -34,17 +34,17 @@ export const defaultDarkTheme = {
 
 export const surfaces = {
   light: {
-    sidebar: '#E6E7EB',
-    paper: '#FFFFFF',
-    inset: '#F0F1F4',
-    shadow: '0 1px 3px rgba(28,35,53,.06), 0 5px 14px rgba(28,35,53,.055)',
+    sidebar: '#F8F8F9',
+    paper: '#F6F6F7',
+    inset: '#E9E9EC',
+    shadow: 'none',
     floating: '0 8px 40px rgba(24,34,62,.15), 0 2px 6px rgba(24,34,62,.07)',
   },
   dark: {
-    sidebar: '#1E222B',
-    paper: '#252A34',
-    inset: '#313745',
-    shadow: '0 1px 2px rgba(0,0,0,.14), 0 4px 12px rgba(0,0,0,.10)',
+    sidebar: '#242426',
+    paper: '#29292C',
+    inset: '#38383C',
+    shadow: 'none',
     floating: '0 10px 48px rgba(0,0,0,.38)',
   },
 }
@@ -64,7 +64,7 @@ export const desktopComponents: ThemeOptions['components'] = {
     defaultProps: { disableElevation: true },
     styleOverrides: {
       root: {
-        borderRadius: 20,
+        borderRadius: 9,
         textTransform: 'none',
         fontWeight: 600,
         letterSpacing: 0,
@@ -81,13 +81,13 @@ export const desktopComponents: ThemeOptions['components'] = {
   MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
   MuiDialog: {
     styleOverrides: {
-      paper: { borderRadius: 24, boxShadow: 'var(--floating-shadow)' },
+      paper: { borderRadius: 18, boxShadow: 'var(--floating-shadow)' },
       paperFullScreen: { borderRadius: 0 },
     },
   },
   MuiPopover: {
     styleOverrides: {
-      paper: { borderRadius: 15, boxShadow: 'var(--floating-shadow)' },
+      paper: { borderRadius: 13, boxShadow: 'var(--floating-shadow)' },
     },
   },
   MuiMenuItem: {
@@ -98,5 +98,5 @@ export const desktopComponents: ThemeOptions['components'] = {
       paper: { borderRadius: 12, boxShadow: 'var(--floating-shadow)' },
     },
   },
-  MuiAlert: { styleOverrides: { root: { borderRadius: 14 } } },
+  MuiAlert: { styleOverrides: { root: { borderRadius: 11 } } },
 }

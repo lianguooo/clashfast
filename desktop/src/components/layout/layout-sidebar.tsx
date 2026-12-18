@@ -1,6 +1,15 @@
 import { DragDropProvider, KeyboardSensor, PointerSensor } from '@dnd-kit/react'
-import { ViewSidebarOutlined } from '@mui/icons-material'
-import { Box, IconButton, List, Menu, MenuItem, Tooltip } from '@mui/material'
+import { SearchRounded, ViewSidebarOutlined } from '@mui/icons-material'
+import {
+  Box,
+  IconButton,
+  InputBase,
+  List,
+  Menu,
+  MenuItem,
+  Tooltip,
+  Typography,
+} from '@mui/material'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -8,6 +17,7 @@ import brand from '@/assets/image/clashfast.svg'
 import { useVerge } from '@/hooks/use-verge'
 import { useNavMenuOrder } from '@/pages/_layout/hooks'
 import { navItems } from '@/pages/_navigation'
+import { version } from '@root/package.json'
 
 import { SortableItem } from '../base'
 
@@ -26,6 +36,7 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
   const { isCollapsed } = props
   const { t } = useTranslation()
   const { verge, mutateVerge, patchVerge } = useVerge()
+  const [query, setQuery] = useState('')
   const [menuUnlocked, setMenuUnlocked] = useState(false)
   const [menuContextPosition, setMenuContextPosition] =
     useState<MenuContextPosition | null>(null)
@@ -75,6 +86,7 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
   }, [resetMenuOrder])
 
   const handleUnlockMenu = useCallback(() => {
+    setQuery('')
     setMenuUnlocked(true)
     setMenuContextPosition(null)
   }, [])
@@ -86,11 +98,24 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
 
   const handleToggleNavCollapsed = useCallback(() => {
     setMenuContextPosition(null)
+    setQuery('')
     void patchVerge({ collapse_navbar: !isCollapsed })
   }, [isCollapsed, patchVerge])
 
-  // Navigation menu items
-  const navMenuItems = menuOrder.map((path, index) => {
+  const filter =
+    isCollapsed || menuUnlocked
+      ? ''
+      : query.toLocaleLowerCase().replace(/\s/g, '')
+  const visibleItems = filter
+    ? menuOrder.filter((path) => {
+        const item = navItemMap.get(path)
+        return (
+          item &&
+          t(item.label).toLocaleLowerCase().replace(/\s/g, '').includes(filter)
+        )
+      })
+    : menuOrder
+  const navMenuItems = visibleItems.map((path, index) => {
     const item = navItemMap.get(path)
     if (!item) return null
 
@@ -98,7 +123,12 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
     // attributes, so screen readers announce every item as a disabled draggable.
     if (!menuUnlocked) {
       return (
-        <LayoutItem key={item.path} to={item.path} icon={item.icon}>
+        <LayoutItem
+          key={item.path}
+          to={item.path}
+          icon={item.icon}
+          color={item.color}
+        >
           {t(item.label)}
         </LayoutItem>
       )
@@ -107,7 +137,12 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
     return (
       <SortableItem key={item.path} id={item.path} index={index}>
         {(sortable) => (
-          <LayoutItem to={item.path} icon={item.icon} sortable={sortable}>
+          <LayoutItem
+            to={item.path}
+            icon={item.icon}
+            color={item.color}
+            sortable={sortable}
+          >
             {t(item.label)}
           </LayoutItem>
         )}
@@ -120,11 +155,31 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
     : t('layout.components.navigation.menu.collapseNavBar')
   return (
     <div className="layout-content__left">
+      {!isCollapsed && !menuUnlocked && (
+        <InputBase
+          className="nav-search"
+          type="search"
+          placeholder={t('layout.components.navigation.menu.search')}
+          inputProps={{
+            'aria-label': t('layout.components.navigation.menu.search'),
+          }}
+          startAdornment={
+            <SearchRounded sx={{ fontSize: 18, color: 'text.secondary' }} />
+          }
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setQuery('')
+          }}
+        />
+      )}
       <div className="the-logo" data-tauri-drag-region="true">
         {!isCollapsed && (
           <>
             <img src={brand} alt="" />
-            <span>clashfast</span>
+            <span>
+              clashfast<small>v{version}</small>
+            </span>
           </>
         )}
         <Tooltip title={toggleTitle}>
@@ -170,9 +225,27 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
       )}
 
       {/* Navigation menu */}
-      <List className="the-menu" onContextMenu={handleMenuContextMenu}>
+      <List
+        className="the-menu"
+        onContextMenu={handleMenuContextMenu}
+        onClick={(event) => {
+          if (filter && (event.target as Element).closest('[role="button"]'))
+            setQuery('')
+        }}
+      >
         <DragDropProvider sensors={SENSORS} onDragEnd={handleMenuDragEnd}>
-          {navMenuItems}
+          {visibleItems.length ? (
+            navMenuItems
+          ) : (
+            <Typography
+              component="li"
+              role="status"
+              color="text.secondary"
+              sx={{ px: 2, py: 1, fontSize: 13 }}
+            >
+              {t('shared.statuses.empty')}
+            </Typography>
+          )}
         </DragDropProvider>
       </List>
 

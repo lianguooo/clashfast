@@ -21,6 +21,7 @@ import {
   EnhancedCanvasTrafficGraph,
   type EnhancedCanvasTrafficGraphRef,
 } from './enhanced-canvas-traffic-graph'
+import { DashboardIcon } from './enhanced-card'
 
 interface SpeedProps {
   up?: boolean
@@ -40,13 +41,13 @@ const Speed = memo(({ up, rate, total }: SpeedProps) => {
           display: 'flex',
           alignItems: 'center',
           gap: 0.75,
-          color: 'text.secondary',
+          color: 'text.primary',
         }}
       >
-        <Arrow
-          sx={{ fontSize: 18, color: up ? 'secondary.main' : 'primary.main' }}
-        />
-        <Typography component="h2" sx={{ fontSize: 13, fontWeight: 650 }}>
+        <DashboardIcon color={up ? 'secondary' : 'primary'}>
+          <Arrow />
+        </DashboardIcon>
+        <Typography component="h2" sx={{ fontSize: 13, fontWeight: 600 }}>
           {up
             ? t('home.components.traffic.metrics.uploadSpeed')
             : t('home.components.traffic.metrics.downloadSpeed')}
@@ -55,11 +56,11 @@ const Speed = memo(({ up, rate, total }: SpeedProps) => {
       <Typography
         component="div"
         sx={{
-          fontSize: 'clamp(24px, 2.8vw, 34px)',
-          fontWeight: 725,
+          fontSize: 'clamp(20px, 2.25vw, 27px)',
+          fontWeight: 600,
           lineHeight: 1.2,
-          my: 0.5,
-          letterSpacing: '-.035em',
+          mt: 0.75,
+          letterSpacing: '-.02em',
         }}
       >
         {rate == null ? '—' : value}
@@ -68,8 +69,8 @@ const Speed = memo(({ up, rate, total }: SpeedProps) => {
             component="span"
             sx={{
               ml: 0.5,
-              fontSize: 13,
-              fontWeight: 600,
+              fontSize: 12,
+              fontWeight: 500,
               color: 'text.secondary',
               letterSpacing: 0,
             }}
@@ -95,8 +96,8 @@ const fallbackSx = {
   justifyContent: 'center',
   border: '1px dashed',
   borderColor: 'error.main',
-  borderRadius: 2,
-  bgcolor: 'error.light',
+  borderRadius: '13px',
+  bgcolor: 'var(--panel-color)',
 }
 
 const reloadPage = () => window.location.reload()
@@ -169,7 +170,7 @@ export const EnhancedTrafficStats = () => {
           flexDirection: 'column',
           gap: 1.25,
           justifyContent: 'space-between',
-          p: 2,
+          padding: '14px',
         }}
       >
         <Box
@@ -188,7 +189,7 @@ export const EnhancedTrafficStats = () => {
               flex: '1 0 120px',
               minHeight: 120,
               position: 'relative',
-              borderRadius: '14px',
+              borderRadius: '8px',
               overflow: 'hidden',
               cursor: 'pointer',
               '&:focus-visible': { outline: '2px solid var(--primary-main)' },

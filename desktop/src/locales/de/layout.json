@@ -12,6 +12,7 @@
         "settings": "Einstellungen"
       },
       "menu": {
+        "search": "Seiten suchen",
         "reorderMode": "Menü neu anordnen",
         "restoreDefaultOrder": "Standardreihenfolge wiederherstellen",
         "unlock": "Menüreihenfolge entsperren",

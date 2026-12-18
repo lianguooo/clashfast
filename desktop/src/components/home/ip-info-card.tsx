@@ -41,7 +41,7 @@ const InfoItem = memo(({ label, value }: { label: string; value?: string }) => (
     <Typography
       variant="body2"
       color="text.secondary"
-      sx={{ minwidth: 60, mr: 0.5, flexShrink: 0, textAlign: 'right' }}
+      sx={{ mr: 0.5, flexShrink: 0, textAlign: 'right' }}
     >
       {label}:
     </Typography>
@@ -88,7 +88,7 @@ const IPInfoCardContainer = forwardRef<HTMLElement, React.PropsWithChildren>(
       <EnhancedCard
         title={t('home.components.ipInfo.title')}
         icon={<LocationOnOutlined />}
-        iconColor="info"
+        iconColor="error"
         ref={ref}
         action={
           <IconButton size="small" onClick={() => mutate()}>
@@ -258,13 +258,15 @@ export const IpInfoCard = () => {
         <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
           <Box
             sx={{
-              display: 'flex',
-              flexDirection: 'row',
+              display: 'grid',
+              gridTemplateColumns:
+                'repeat(auto-fit, minmax(min(100%, 154px), 1fr))',
+              gap: 1.25,
               flex: 1,
-              overflow: 'hidden',
+              '& .MuiTypography-body2': { fontSize: 13 },
             }}
           >
-            <Box sx={{ width: '40%', overflow: 'hidden' }}>
+            <Box sx={{ minWidth: 0 }}>
               <Box
                 sx={{
                   display: 'flex',
@@ -350,7 +352,7 @@ export const IpInfoCard = () => {
               />
             </Box>
 
-            <Box sx={{ width: '60%', overflow: 'auto' }}>
+            <Box sx={{ minWidth: 0 }}>
               <InfoItem
                 label={t('home.components.ipInfo.labels.isp')}
                 value={ipInfo?.organization}
@@ -381,8 +383,9 @@ export const IpInfoCard = () => {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              opacity: 0.7,
-              fontSize: '0.7rem',
+              flexWrap: 'wrap',
+              columnGap: 1,
+              color: 'text.secondary',
             }}
           >
             <FormControlLabel
