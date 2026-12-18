@@ -35,3 +35,34 @@ type SelectAble interface {
 var _ SelectAble = (*Fallback)(nil)
 var _ SelectAble = (*URLTest)(nil)
 var _ SelectAble = (*Selector)(nil)
+
+// SelectedMember reads a confirmed choice without running an automatic group
+// decision. Unwrap could reset a failing fallback, touch a provider or return
+// an unrelated default if the selected node disappeared during a refresh.
+func SelectedMember(a C.ProxyAdapter, name string) C.Proxy {
+	var group *GroupBase
+	var selected func() string
+	var testURL string
+	switch g := a.(type) {
+	case *Selector:
+		group, selected = g.GroupBase, g.selected.Load
+	case *Fallback:
+		group, selected, testURL = g.GroupBase, g.selected.Load, g.testUrl
+	case *URLTest:
+		group, selected, testURL = g.GroupBase, g.selected.Load, g.testUrl
+	default:
+		return nil
+	}
+	if name == "" || selected() != name {
+		return nil
+	}
+	for _, member := range group.GetProxies(false) {
+		if member.Name() == name {
+			if (testURL != "" && !member.AliveForTestUrl(testURL)) || selected() != name {
+				return nil
+			}
+			return member
+		}
+	}
+	return nil
+}

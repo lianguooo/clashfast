@@ -2,7 +2,12 @@ use super::CmdResult;
 use crate::{
     cmd::StringifyErr as _,
     cmd::validate::{ValidationNoticeTarget, handle_validation_notice},
-    config::{Config, IProfiles, read_profile_item_file},
+    config::{
+        Config, IProfiles,
+        profiles::PROFILE_WRITE_LOCK,
+        read_profile_item_file,
+        rule_file::{RuleEdit, replace_checked},
+    },
     core::auto_backup::{self, AutoBackupTrigger},
     core::{
         CoreManager, handle,
@@ -21,6 +26,31 @@ pub async fn save_profile_file(
     index: std::string::String,
     file_data: Option<std::string::String>,
 ) -> CmdResult<ValidationOutcome> {
+    save_file(index, file_data, None).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_rule_file(
+    index: std::string::String,
+    file_data: std::string::String,
+    expected_content: std::string::String,
+    profile_uid: std::string::String,
+    require_current: bool,
+) -> CmdResult<ValidationOutcome> {
+    let edit = RuleEdit {
+        profile: &profile_uid,
+        require_current,
+        original: &expected_content,
+    };
+    save_file(index, Some(file_data), Some(edit)).await
+}
+
+async fn save_file(
+    index: std::string::String,
+    file_data: Option<std::string::String>,
+    edit: Option<RuleEdit<'_>>,
+) -> CmdResult<ValidationOutcome> {
     let index: String = index.into();
     let file_data = file_data.map(String::from);
     let file_data = match file_data {
@@ -28,6 +58,7 @@ pub async fn save_profile_file(
         None => return Ok(ValidationOutcome::Valid),
     };
 
+    let _profile_write = PROFILE_WRITE_LOCK.lock().await;
     let backup_trigger = match index.as_str() {
         "Merge" => Some(AutoBackupTrigger::GlobalMerge),
         "Script" => Some(AutoBackupTrigger::GlobalScript),
@@ -38,6 +69,9 @@ pub async fn save_profile_file(
     let (rel_path, is_merge_file, is_script_file, affects_runtime) = {
         let profiles = Config::profiles().await;
         let profiles_guard = profiles.latest_arc();
+        if let Some(edit) = &edit {
+            edit.check(&profiles_guard, &index).stringify_err()?;
+        }
         let item = profiles_guard.get_item(&index).stringify_err()?;
         let is_merge = item.itype.as_ref().is_some_and(|t| t == "merge");
         let path = item.file.clone().ok_or("file field is null")?;
@@ -64,13 +98,26 @@ pub async fn save_profile_file(
     };
 
     // 保存新的配置文件
-    fs::write(&file_path, &file_data).await.stringify_err()?;
+    if let Some(edit) = &edit {
+        if edit.original != original_content.as_str() {
+            return Err("规则已被其他操作修改，请重新打开编辑器".into());
+        }
+        replace_checked(
+            &file_path,
+            original_existed.then_some(edit.original),
+            Some(file_data.as_str()),
+        )
+        .await
+        .stringify_err()?;
+    } else {
+        fs::write(&file_path, &file_data).await.stringify_err()?;
+    }
 
     let changes_applied = handle_saved_profile_file(
         &file_path_str,
         &file_path,
-        &original_content,
-        original_existed,
+        original_existed.then_some(original_content.as_str()),
+        edit.as_ref().map(|_| file_data.as_str()),
         is_merge_file,
         is_script_file,
         affects_runtime,
@@ -88,10 +135,15 @@ pub async fn save_profile_file(
 
 async fn restore_original(
     file_path: &std::path::Path,
-    original_content: &str,
-    original_existed: bool,
+    original_content: Option<&str>,
+    written: Option<&str>,
 ) -> CmdResult<()> {
-    if original_existed {
+    if written.is_some() {
+        return replace_checked(file_path, written, original_content)
+            .await
+            .stringify_err();
+    }
+    if let Some(original_content) = original_content {
         fs::write(file_path, original_content).await.stringify_err()
     } else {
         fs::remove_file(file_path).await.stringify_err()
@@ -122,8 +174,8 @@ fn profile_affects_runtime(profiles: &IProfiles, index: &str) -> bool {
 async fn handle_saved_profile_file(
     file_path_str: &str,
     file_path: &std::path::Path,
-    original_content: &str,
-    original_existed: bool,
+    original_content: Option<&str>,
+    written: Option<&str>,
     is_merge_file: bool,
     is_script_file: bool,
     affects_runtime: bool,
@@ -140,13 +192,13 @@ async fn handle_saved_profile_file(
         Ok(outcome) if outcome.is_valid() => {}
         Ok(outcome) => {
             logging!(warn, Type::Config, "[cmd配置save] 文件验证失败: {}", outcome);
-            restore_original(file_path, original_content, original_existed).await?;
+            restore_original(file_path, original_content, written).await?;
             handle_validation_notice(&outcome, target, file_type);
             return Ok(outcome);
         }
         Err(e) => {
             logging!(error, Type::Config, "[cmd配置save] 验证过程发生错误: {e:#}");
-            restore_original(file_path, original_content, original_existed).await?;
+            restore_original(file_path, original_content, written).await?;
             return Err(e.to_string().into());
         }
     }
@@ -167,13 +219,13 @@ async fn handle_saved_profile_file(
         }
         Ok(outcome) => {
             logging!(warn, Type::Config, "[cmd配置save] 运行时配置应用失败: {}", outcome);
-            restore_original(file_path, original_content, original_existed).await?;
+            restore_original(file_path, original_content, written).await?;
             handle_validation_notice(&outcome, ValidationNoticeTarget::Runtime, "运行时配置");
             Ok(outcome)
         }
         Err(err) => {
             logging!(error, Type::Config, "[cmd配置save] 运行时配置应用错误: {err:#}");
-            restore_original(file_path, original_content, original_existed).await?;
+            restore_original(file_path, original_content, written).await?;
             Err(err.to_string().into())
         }
     }

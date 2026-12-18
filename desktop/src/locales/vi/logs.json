@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Mới nhất trước",
     "showAscending": "Cũ nhất trước"
+  },
+  "routes": {
+    "filter": "Lọc lưu lượng",
+    "all": "Tất cả",
+    "proxy": "Proxy",
+    "direct": "Trực tiếp",
+    "addRule": "Thêm quy tắc",
+    "addResults": "Thêm ({{count}})",
+    "noMatch": "Không có nhật ký phù hợp"
   }
 }

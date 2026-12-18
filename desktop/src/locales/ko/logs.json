@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Newest first",
     "showAscending": "Oldest first"
+  },
+  "routes": {
+    "filter": "트래픽 필터",
+    "all": "전체",
+    "proxy": "프록시",
+    "direct": "직접",
+    "addRule": "규칙 추가",
+    "addResults": "일괄 추가 ({{count}})",
+    "noMatch": "일치하는 로그 없음"
   }
 }

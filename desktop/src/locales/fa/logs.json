@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Newest first",
     "showAscending": "Oldest first"
+  },
+  "routes": {
+    "filter": "فیلتر ترافیک",
+    "all": "همه",
+    "proxy": "پروکسی",
+    "direct": "مستقیم",
+    "addRule": "افزودن قانون",
+    "addResults": "افزودن ({{count}})",
+    "noMatch": "گزارش مطابقی پیدا نشد"
   }
 }

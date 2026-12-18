@@ -72,7 +72,7 @@ def check(archive,folder):
     assert b'open_clashfast_plugin' in binary and b'check_clashfast_update' in binary
     assert b'https://github.com/lianguooo/clashfast/releases/latest/download/latest.json' in binary
     core=contents/'MacOS/clashfast-core'
-    assert b'v1.19.35-clashfast.3' in subprocess.check_output([core,'-v'])
+    assert b'v1.19.35-clashfast.4' in subprocess.check_output([core,'-v'])
     run(core,'-t','-d',folder,'-f',ROOT/'tests/offline.yaml')
     for name in ('clashfast-service','clashfast-service-install','clashfast-service-uninstall'):
         exe=contents/'Resources/resources'/name

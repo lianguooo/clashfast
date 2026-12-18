@@ -302,6 +302,15 @@ export interface TranslationResources {
       page: {
         title: string
       }
+      routes: {
+        addResults: string
+        addRule: string
+        all: string
+        direct: string
+        filter: string
+        noMatch: string
+        proxy: string
+      }
     }
     profiles: {
       components: {
@@ -659,6 +668,28 @@ export interface TranslationResources {
             updateSuccess: string
           }
         }
+      }
+      groups: {
+        applySelection: string
+        badLine: string
+        cancelSelection: string
+        choosePolicy: string
+        deleteGroup: string
+        discard: string
+        filter: string
+        groupHint: string
+        groupLabel: string
+        groupName: string
+        invalidDocument: string
+        invalidGroup: string
+        keepPolicy: string
+        lineHint: string
+        noMatch: string
+        noRules: string
+        noTarget: string
+        removeMembers: string
+        selection: string
+        selectVisible: string
       }
       modals: {
         editor: {

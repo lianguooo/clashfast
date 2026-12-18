@@ -78,9 +78,10 @@ where
                     attempt + 1,
                     attempts
                 );
-                if error
-                    .downcast_ref::<service::ServiceStartRefusal>()
-                    .is_some_and(|refusal| service::StageRequest::is_about_the_bundle(refusal.code))
+                if error.is::<crate::core::runstate::IncompatibleService>()
+                    || error
+                        .downcast_ref::<service::ServiceStartRefusal>()
+                        .is_some_and(|refusal| service::StageRequest::is_about_the_bundle(refusal.code))
                 {
                     RetryError::Stop(error)
                 } else {

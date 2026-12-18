@@ -21,6 +21,28 @@
       }
     }
   },
+  "groups": {
+    "filter": "全部規則",
+    "selection": "已選 {{count}} 條",
+    "cancelSelection": "取消選取",
+    "selectVisible": "全選篩選結果",
+    "groupName": "加入規則群組（選填）",
+    "groupHint": "輸入名稱或選擇現有群組",
+    "groupLabel": "規則群組",
+    "deleteGroup": "解散群組並保留規則",
+    "removeMembers": "從群組移除所選",
+    "keepPolicy": "保留原策略",
+    "lineHint": "網域或 IP，每行一筆",
+    "badLine": "第 {{line}} 行格式錯誤",
+    "invalidDocument": "規則檔格式錯誤，請在進階模式檢查。",
+    "invalidGroup": "請輸入不超過 64 個字元的有效群組名稱。",
+    "discard": "放棄未儲存的變更？",
+    "noMatch": "沒有符合的規則",
+    "noRules": "尚無規則",
+    "choosePolicy": "請選擇代理策略",
+    "applySelection": "套用至所選",
+    "noTarget": "請先新增或選擇規則"
+  },
   "modals": {
     "editor": {
       "form": {

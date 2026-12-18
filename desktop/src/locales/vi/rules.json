@@ -21,6 +21,28 @@
       }
     }
   },
+  "groups": {
+    "filter": "Tất cả quy tắc",
+    "selection": "Đã chọn {{count}}",
+    "cancelSelection": "Bỏ chọn",
+    "selectVisible": "Chọn kết quả đã lọc",
+    "groupName": "Thêm vào nhóm (tùy chọn)",
+    "groupHint": "Nhóm mới hoặc có sẵn",
+    "groupLabel": "Nhóm quy tắc",
+    "deleteGroup": "Xóa nhóm và giữ lại quy tắc",
+    "removeMembers": "Xóa khỏi nhóm",
+    "keepPolicy": "Giữ chính sách hiện tại",
+    "lineHint": "Mỗi dòng một tên miền hoặc IP",
+    "badLine": "Dữ liệu không hợp lệ ở dòng {{line}}",
+    "invalidDocument": "Tệp quy tắc không hợp lệ. Hãy kiểm tra ở chế độ nâng cao.",
+    "invalidGroup": "Nhập tên nhóm hợp lệ dài tối đa 64 ký tự.",
+    "discard": "Bỏ thay đổi chưa lưu?",
+    "noMatch": "Không có quy tắc phù hợp",
+    "noRules": "Chưa có quy tắc",
+    "choosePolicy": "Chọn chính sách proxy",
+    "applySelection": "Áp dụng cho mục đã chọn",
+    "noTarget": "Hãy thêm hoặc chọn quy tắc trước"
+  },
   "modals": {
     "editor": {
       "form": {

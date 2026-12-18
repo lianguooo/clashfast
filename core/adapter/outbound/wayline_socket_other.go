@@ -2,4 +2,4 @@
 
 package outbound
 
-func socketReady(fd uintptr) bool { return false }
+func socketReady(fd uintptr, _ bool) bool { return false }

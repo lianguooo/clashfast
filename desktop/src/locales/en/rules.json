@@ -21,6 +21,28 @@
       }
     }
   },
+  "groups": {
+    "filter": "All rules",
+    "selection": "{{count}} selected",
+    "cancelSelection": "Clear selection",
+    "selectVisible": "Select filtered rules",
+    "groupName": "Add to group (optional)",
+    "groupHint": "New or existing group",
+    "groupLabel": "Rule group",
+    "deleteGroup": "Remove group and keep its rules",
+    "removeMembers": "Remove from group",
+    "keepPolicy": "Keep existing policies",
+    "lineHint": "One domain or IP per line",
+    "badLine": "Invalid entry on line {{line}}",
+    "invalidDocument": "Invalid rule file. Review it in advanced mode.",
+    "invalidGroup": "Enter a valid group name up to 64 characters.",
+    "discard": "Discard unsaved changes?",
+    "noMatch": "No matching rules",
+    "noRules": "No rules yet",
+    "choosePolicy": "Choose a proxy policy",
+    "applySelection": "Apply to selection",
+    "noTarget": "Add or select rules first"
+  },
   "modals": {
     "editor": {
       "form": {

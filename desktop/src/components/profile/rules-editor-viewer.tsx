@@ -1,9 +1,9 @@
-import { arrayMove } from '@dnd-kit/helpers'
 import {
   VerticalAlignBottomRounded,
   VerticalAlignTopRounded,
 } from '@mui/icons-material'
 import {
+  Alert,
   Autocomplete,
   Box,
   Button,
@@ -11,42 +11,44 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  List,
-  ListItem,
-  ListItemText,
+  FormControlLabel,
+  LinearProgress,
+  Stack,
   TextField,
-  styled,
+  Typography,
 } from '@mui/material'
 import { useLockFn } from 'ahooks'
-import * as yaml from 'js-yaml'
-import {
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { BaseSearchBox, MonacoEditor, Switch } from '@/components/base'
-import { RuleItem } from '@/components/profile/rule-item'
-import { readProfileFile, saveProfileFile } from '@/services/cmds'
+import { MonacoEditor, Switch } from '@/components/base'
+import { useAppRefreshers } from '@/providers/app-data-context'
+import { saveRuleFile } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
-import { showNotice } from '@/services/notice-service'
+import { errorDetail, showNotice } from '@/services/notice-service'
 import { useThemeMode } from '@/services/states'
 import type { TranslationKey } from '@/types/generated/i18n-keys'
-import type { MonacoEditorInstance } from '@/types/monaco'
 import { MONACO_FONT_FAMILY } from '@/utils/font-family'
 import getSystem from '@/utils/get-system'
 import { isValidIpCidr } from '@/utils/network'
-import { parseYamlSafe } from '@/utils/yaml'
 
 import {
-  buildGroupedItems,
-  type GroupedVirtualItem,
-  GroupedVirtualList,
-} from './grouped-virtual-list'
+  addMembers,
+  addressLines,
+  addressTypes,
+  assignPolicy,
+  indexRules,
+  initialPolicy,
+  readRuleDraft,
+  ruleKey,
+  safePolicy,
+  validGroupName,
+  writeRuleDraft,
+  type RuleInput,
+  type RuleDraft,
+} from './rule-groups'
+import { RuleSelection } from './rule-selection'
+import { loadRuleSource } from './rule-source'
 
 interface Props {
   groupsUid: string
@@ -55,7 +57,8 @@ interface Props {
   property: string
   open: boolean
   onClose: () => void
-  onSave?: (prev?: string, curr?: string) => void
+  initialRules?: readonly RuleInput[]
+  requireCurrent?: boolean
 }
 
 const portValidator = (value: string): boolean => {
@@ -246,601 +249,649 @@ const PROXY_POLICY_LABEL_KEYS: Record<string, TranslationKey> =
     {} as Record<string, TranslationKey>,
   )
 
-const findRealIndex = (
-  list: string[],
-  filtered: string[],
-  filteredIndex: number,
-): number => {
-  const item = filtered[filteredIndex]
-  if (item === undefined) return -1
-  return list.indexOf(item)
-}
+type Source = Awaited<ReturnType<typeof loadRuleSource>>
 
-export const RulesEditorViewer = (props: Props) => {
-  const { groupsUid, mergeUid, profileUid, property, open, onClose, onSave } =
-    props
+export const RulesEditorViewer = (props: Props) =>
+  props.open ? (
+    <RuleLoader
+      key={JSON.stringify([
+        props.profileUid,
+        props.property,
+        props.groupsUid,
+        props.mergeUid,
+        props.requireCurrent,
+        props.initialRules,
+      ])}
+      {...props}
+    />
+  ) : null
+
+function RuleLoader(props: Props) {
+  const {
+    profileUid,
+    property,
+    groupsUid,
+    mergeUid,
+    requireCurrent = false,
+    onClose,
+  } = props
   const { t } = useTranslation()
-  const themeMode = useThemeMode()
-
-  const editorRef = useRef<MonacoEditorInstance | null>(null)
-
-  const [prevData, setPrevData] = useState('')
-  const [currData, setCurrData] = useState('')
-  const [visualization, setVisualization] = useState(true)
-  const [match, setMatch] = useState(() => (_: string) => true)
-
-  const [ruleType, setRuleType] = useState<(typeof rules)[number]>(rules[0])
-  const [ruleContent, setRuleContent] = useState('')
-  const [noResolve, setNoResolve] = useState(false)
-  const [proxyPolicy, setProxyPolicy] = useState(builtinProxyPolicies[0])
-  const [proxyPolicyList, setProxyPolicyList] = useState<string[]>([])
-  const [ruleList, setRuleList] = useState<string[]>([])
-  const [ruleSetList, setRuleSetList] = useState<string[]>([])
-  const [subRuleList, setSubRuleList] = useState<string[]>([])
-
-  const [prependSeq, setPrependSeq] = useState<string[]>([])
-  const [appendSeq, setAppendSeq] = useState<string[]>([])
-  const [deleteSeq, setDeleteSeq] = useState<string[]>([])
-  const hasLoadedSeqConfigRef = useRef(false)
-
-  const filteredPrependSeq = useMemo(
-    () => prependSeq.filter((rule) => match(rule)),
-    [prependSeq, match],
-  )
-  const filteredRuleList = useMemo(
-    () => ruleList.filter((rule) => match(rule)),
-    [ruleList, match],
-  )
-  const filteredAppendSeq = useMemo(
-    () => appendSeq.filter((rule) => match(rule)),
-    [appendSeq, match],
-  )
-
-  const items = useMemo(
-    () =>
-      buildGroupedItems(
-        filteredPrependSeq,
-        filteredRuleList,
-        filteredAppendSeq,
-        (rule) => rule,
-      ),
-    [filteredPrependSeq, filteredRuleList, filteredAppendSeq],
-  )
-
-  const renderItem = (entry: GroupedVirtualItem<string>) => {
-    const { category, item } = entry
-
-    if (category === 'original') {
-      const isDeleted = deleteSeq.includes(item)
-      return (
-        <RuleItem
-          type={isDeleted ? 'delete' : 'original'}
-          ruleRaw={item}
-          onDelete={() => {
-            if (isDeleted) {
-              setDeleteSeq((prev) => prev.filter((v) => v !== item))
-            } else {
-              setDeleteSeq((prev) => [...prev, item])
-            }
-          }}
-        />
-      )
-    }
-
-    if (category === 'prepend') {
-      return (
-        <RuleItem
-          type="prepend"
-          ruleRaw={item}
-          onDelete={() => {
-            setPrependSeq((prev) => prev.filter((v) => v !== item))
-          }}
-          onAppend={() => {
-            setAppendSeq((prev) =>
-              prev.includes(item) ? prev : [...prev, item],
-            )
-            setPrependSeq((prev) => prev.filter((v) => v !== item))
-          }}
-        />
-      )
-    }
-
-    return (
-      <RuleItem
-        type="append"
-        ruleRaw={item}
-        onDelete={() => {
-          setAppendSeq((prev) => prev.filter((v) => v !== item))
-        }}
-        onPrepend={() => {
-          setPrependSeq((prev) =>
-            prev.includes(item) ? prev : [...prev, item],
-          )
-          setAppendSeq((prev) => prev.filter((v) => v !== item))
-        }}
-      />
-    )
-  }
-
-  const onReorder = (
-    category: 'prepend' | 'append',
-    activeIndex: number,
-    overIndex: number,
-  ) => {
-    const setList = category === 'prepend' ? setPrependSeq : setAppendSeq
-    // Recompute inside the updater: two writes in one batch must not read the same pre-batch array.
-    setList((prev) => {
-      const filtered = prev.filter(match)
-      const activeRealIndex = findRealIndex(prev, filtered, activeIndex)
-      const overRealIndex = findRealIndex(prev, filtered, overIndex)
-      if (
-        activeRealIndex < 0 ||
-        overRealIndex < 0 ||
-        activeRealIndex === overRealIndex
-      ) {
-        return prev
-      }
-
-      return arrayMove(prev, activeRealIndex, overRealIndex)
-    })
-  }
-
-  const fetchContent = useCallback(async () => {
-    hasLoadedSeqConfigRef.current = false
-    const data = await readProfileFile(property)
-    const obj = parseYamlSafe(data) as ISeqProfileConfig | null | undefined
-
-    setPrevData(data)
-    setCurrData(data)
-
-    if (obj === undefined) {
-      setVisualization(false)
-      return
-    }
-
-    setPrependSeq((obj?.prepend || []).filter((rule) => rule !== null))
-    setAppendSeq((obj?.append || []).filter((rule) => rule !== null))
-    setDeleteSeq((obj?.delete || []).filter((rule) => rule !== null))
-    hasLoadedSeqConfigRef.current = true
-  }, [property])
-
-  const handleVisualizationToggle = () => {
-    if (visualization) {
-      setVisualization(false)
-      return
-    }
-
-    const obj = parseYamlSafe(currData) as ISeqProfileConfig | null | undefined
-    if (obj === undefined) {
-      hasLoadedSeqConfigRef.current = false
-      return
-    }
-
-    hasLoadedSeqConfigRef.current = true
-    startTransition(() => {
-      setPrependSeq((obj?.prepend ?? []).filter((rule) => rule !== null))
-      setAppendSeq((obj?.append ?? []).filter((rule) => rule !== null))
-      setDeleteSeq((obj?.delete ?? []).filter((rule) => rule !== null))
-    })
-    setVisualization(true)
-  }
-
-  // 优化：异步处理大数据yaml.dump，避免UI卡死
+  const [source, setSource] = useState<Source>()
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const changed = t('connections.ruleDialog.profileChanged')
   useEffect(() => {
-    if (!hasLoadedSeqConfigRef.current) {
-      return
-    }
-
-    if (!(prependSeq && appendSeq && deleteSeq)) {
-      return
-    }
-
-    const serialize = () => {
-      if (!hasLoadedSeqConfigRef.current) {
-        return
-      }
-
-      try {
-        setCurrData(
-          yaml.dump(
-            { prepend: prependSeq, append: appendSeq, delete: deleteSeq },
-            { forceQuotes: true },
-          ),
-        )
-      } catch (error) {
-        showNotice.error(error ?? 'YAML dump error')
-      }
-    }
-    let idleId: number | undefined
-    let timeoutId: number | undefined
-    if (window.requestIdleCallback) {
-      idleId = window.requestIdleCallback(serialize)
-    } else {
-      timeoutId = window.setTimeout(serialize, 0)
-    }
-    return () => {
-      if (idleId !== undefined && window.cancelIdleCallback) {
-        window.cancelIdleCallback(idleId)
-      }
-      if (timeoutId !== undefined) {
-        clearTimeout(timeoutId)
-      }
-    }
-  }, [prependSeq, appendSeq, deleteSeq])
-
-  const fetchProfile = useCallback(async () => {
-    const data = await readProfileFile(profileUid) // 原配置文件
-    const groupsData = await readProfileFile(groupsUid) // groups配置文件
-    const mergeData = await readProfileFile(mergeUid) // merge配置文件
-    const globalMergeData = await readProfileFile('Merge') // global merge配置文件
-
-    const rulesObj = parseYamlSafe(data) as { rules: [] } | null
-
-    const originGroupsObj = parseYamlSafe(data) as {
-      'proxy-groups': IProxyGroupConfig[]
-    } | null
-    const originGroups = originGroupsObj?.['proxy-groups'] || []
-    const moreGroupsObj = parseYamlSafe(groupsData) as ISeqProfileConfig | null
-    const rawPrependGroups = moreGroupsObj?.['prepend']
-    const morePrependGroups = Array.isArray(rawPrependGroups)
-      ? (rawPrependGroups as IProxyGroupConfig[])
-      : []
-    const rawAppendGroups = moreGroupsObj?.['append']
-    const moreAppendGroups = Array.isArray(rawAppendGroups)
-      ? (rawAppendGroups as IProxyGroupConfig[])
-      : []
-    const rawDeleteGroups = moreGroupsObj?.['delete']
-    const moreDeleteGroups: Array<string | { name: string }> = Array.isArray(
-      rawDeleteGroups,
+    if (source) return
+    let disposed = false
+    loadRuleSource(
+      profileUid,
+      property,
+      groupsUid,
+      mergeUid,
+      requireCurrent,
+      changed,
     )
-      ? (rawDeleteGroups as Array<string | { name: string }>)
-      : []
-    const groups = morePrependGroups.concat(
-      originGroups.filter((group: any) => {
-        if (group.name) {
-          return !moreDeleteGroups.includes(group.name)
-        } else {
-          return !moreDeleteGroups.includes(group)
-        }
-      }),
-      moreAppendGroups,
-    )
-
-    const originRuleSetObj = parseYamlSafe(data) as {
-      'rule-providers': Record<string, unknown>
-    } | null
-    const originRuleSet = originRuleSetObj?.['rule-providers'] || {}
-    const moreRuleSetObj = parseYamlSafe(mergeData) as {
-      'rule-providers': Record<string, unknown>
-    } | null
-    const moreRuleSet = moreRuleSetObj?.['rule-providers'] || {}
-    const globalRuleSetObj = parseYamlSafe(globalMergeData) as {
-      'rule-providers': Record<string, unknown>
-    } | null
-    const globalRuleSet = globalRuleSetObj?.['rule-providers'] || {}
-    const ruleSet = Object.assign({}, originRuleSet, moreRuleSet, globalRuleSet)
-
-    const originSubRuleObj = parseYamlSafe(data) as {
-      'sub-rules': Record<string, unknown>
-    } | null
-    const originSubRule = originSubRuleObj?.['sub-rules'] || {}
-    const moreSubRuleObj = parseYamlSafe(mergeData) as {
-      'sub-rules': Record<string, unknown>
-    } | null
-    const moreSubRule = moreSubRuleObj?.['sub-rules'] || {}
-    const globalSubRuleObj = parseYamlSafe(globalMergeData) as {
-      'sub-rules': Record<string, unknown>
-    } | null
-    const globalSubRule = globalSubRuleObj?.['sub-rules'] || {}
-    const subRule = Object.assign({}, originSubRule, moreSubRule, globalSubRule)
-    setProxyPolicyList(
-      builtinProxyPolicies.concat(groups.map((group: any) => group.name)),
-    )
-    setRuleSetList(Object.keys(ruleSet))
-    setSubRuleList(Object.keys(subRule))
-    setRuleList(rulesObj?.rules || [])
-  }, [groupsUid, mergeUid, profileUid])
-
-  useEffect(() => {
-    if (!open) return
-    fetchContent()
-    fetchProfile()
-  }, [fetchContent, fetchProfile, open])
-
-  useEffect(() => {
-    return () => {
-      editorRef.current?.dispose()
-      editorRef.current = null
-    }
-  }, [])
-
-  const validateRule = () => {
-    if ((ruleType.required ?? true) && !ruleContent) {
-      throw new Error(
-        t('rules.modals.editor.form.validation.conditionRequired'),
-      )
-    }
-    if (ruleType.validator && !ruleType.validator(ruleContent)) {
-      throw new Error(t('rules.modals.editor.form.validation.invalidRule'))
-    }
-
-    const condition = (ruleType.required ?? true) ? ruleContent : ''
-    return `${ruleType.name}${condition ? ',' + condition : ''},${proxyPolicy}${
-      ruleType.noResolve && noResolve ? ',no-resolve' : ''
-    }`
-  }
-
-  const handleSave = useLockFn(async () => {
-    try {
-      const result = await mutate(() => saveProfileFile(property, currData), {
-        id: `save-profile-file:${property}`,
-        errorNotice: false,
+      .then((data) => {
+        if (!disposed) setSource(data)
       })
-      if (!(result.ok && result.value === true)) {
-        await fetchContent()
-        onClose()
-        return
-      }
-      showNotice.success('shared.feedback.notifications.saved')
-      onSave?.(prevData, currData)
-      onClose()
-    } catch (err: any) {
-      showNotice.error(err)
+      .catch((reason: unknown) => {
+        if (!disposed) setError(errorDetail(reason))
+      })
+    return () => {
+      disposed = true
     }
-  })
-
+  }, [
+    profileUid,
+    property,
+    groupsUid,
+    mergeUid,
+    requireCurrent,
+    attempt,
+    changed,
+    source,
+  ])
+  if (source) return <RuleEditor {...props} source={source} />
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      maxWidth="xl"
-      fullWidth
-      disableEnforceFocus={!visualization}
-    >
-      <DialogTitle>
-        {
-          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-            {t('rules.modals.editor.title')}
-            <Box>
+    <Dialog open fullWidth onClose={onClose}>
+      <DialogTitle>{t('rules.modals.editor.title')}</DialogTitle>
+      <DialogContent>
+        {error ? (
+          <Alert
+            severity="error"
+            action={
               <Button
-                variant="contained"
-                size="small"
-                onClick={handleVisualizationToggle}
+                onClick={() => {
+                  setError('')
+                  setAttempt((count) => count + 1)
+                }}
               >
-                {visualization
-                  ? t('shared.editorModes.advanced')
-                  : t('shared.editorModes.visualization')}
+                {t('shared.actions.retry')}
               </Button>
-            </Box>
-          </Box>
-        }
-      </DialogTitle>
-
-      <DialogContent
-        sx={{ display: 'flex', width: 'auto', height: 'calc(100vh - 185px)' }}
-      >
-        {visualization ? (
-          <>
-            <List
-              sx={{
-                width: '50%',
-                padding: '0 10px',
-              }}
-            >
-              <Item>
-                <ListItemText
-                  primary={t('rules.modals.editor.form.labels.type')}
-                />
-                <Autocomplete
-                  size="small"
-                  sx={{ minWidth: '240px' }}
-                  renderInput={(params) => <TextField {...params} />}
-                  options={rules}
-                  value={ruleType}
-                  getOptionLabel={(option) =>
-                    t(RULE_TYPE_LABEL_KEYS[option.name] ?? option.name)
-                  }
-                  renderOption={(props, option) => {
-                    const { key, ...optionProps } = props
-                    const label = t(
-                      RULE_TYPE_LABEL_KEYS[option.name] ?? option.name,
-                    )
-                    return (
-                      <li key={key} {...optionProps} title={label}>
-                        {label}
-                      </li>
-                    )
-                  }}
-                  onChange={(_, value) => value && setRuleType(value)}
-                />
-              </Item>
-              <Item
-                sx={{ display: !(ruleType.required ?? true) ? 'none' : '' }}
-              >
-                <ListItemText
-                  primary={t('rules.modals.editor.form.labels.content')}
-                />
-
-                {ruleType.name === 'RULE-SET' && (
-                  <Autocomplete
-                    size="small"
-                    sx={{ minWidth: '240px' }}
-                    renderInput={(params) => <TextField {...params} />}
-                    options={ruleSetList}
-                    value={ruleContent}
-                    onChange={(_, value) => value && setRuleContent(value)}
-                  />
-                )}
-                {ruleType.name === 'SUB-RULE' && (
-                  <Autocomplete
-                    size="small"
-                    sx={{ minWidth: '240px' }}
-                    renderInput={(params) => <TextField {...params} />}
-                    options={subRuleList}
-                    value={ruleContent}
-                    onChange={(_, value) => value && setRuleContent(value)}
-                  />
-                )}
-                {ruleType.name !== 'RULE-SET' &&
-                  ruleType.name !== 'SUB-RULE' && (
-                    <TextField
-                      autoComplete="new-password"
-                      autoCorrect="off"
-                      autoCapitalize="off"
-                      spellCheck="false"
-                      size="small"
-                      sx={{ minWidth: '240px' }}
-                      slotProps={{
-                        htmlInput: {
-                          autoCorrect: 'off',
-                          autoCapitalize: 'off',
-                          spellCheck: false,
-                        },
-                      }}
-                      value={ruleContent}
-                      required={ruleType.required ?? true}
-                      error={(ruleType.required ?? true) && !ruleContent}
-                      placeholder={ruleType.example}
-                      onChange={(e) => setRuleContent(e.target.value)}
-                    />
-                  )}
-              </Item>
-              <Item>
-                <ListItemText
-                  primary={t('rules.modals.editor.form.labels.proxyPolicy')}
-                />
-                <Autocomplete
-                  size="small"
-                  sx={{ minWidth: '240px' }}
-                  renderInput={(params) => <TextField {...params} />}
-                  options={proxyPolicyList}
-                  value={proxyPolicy}
-                  getOptionLabel={(option) =>
-                    t(PROXY_POLICY_LABEL_KEYS[option] ?? option)
-                  }
-                  renderOption={(props, option) => {
-                    const { key, ...optionProps } = props
-                    const label = t(PROXY_POLICY_LABEL_KEYS[option] ?? option)
-                    return (
-                      <li key={key} {...optionProps} title={label}>
-                        {label}
-                      </li>
-                    )
-                  }}
-                  onChange={(_, value) => value && setProxyPolicy(value)}
-                />
-              </Item>
-              {ruleType.noResolve && (
-                <Item>
-                  <ListItemText
-                    primary={t('rules.modals.editor.form.toggles.noResolve')}
-                  />
-                  <Switch
-                    checked={noResolve}
-                    onChange={() => setNoResolve(!noResolve)}
-                  />
-                </Item>
-              )}
-              <Item>
-                <Button
-                  fullWidth
-                  variant="contained"
-                  startIcon={<VerticalAlignTopRounded />}
-                  onClick={() => {
-                    try {
-                      const raw = validateRule()
-                      setPrependSeq((prev) =>
-                        prev.includes(raw) ? prev : [raw, ...prev],
-                      )
-                    } catch (err: any) {
-                      showNotice.error(err)
-                    }
-                  }}
-                >
-                  {t('rules.modals.editor.form.actions.prependRule')}
-                </Button>
-              </Item>
-              <Item>
-                <Button
-                  fullWidth
-                  variant="contained"
-                  startIcon={<VerticalAlignBottomRounded />}
-                  onClick={() => {
-                    try {
-                      const raw = validateRule()
-                      setAppendSeq((prev) =>
-                        prev.includes(raw) ? prev : [...prev, raw],
-                      )
-                    } catch (err: any) {
-                      showNotice.error(err)
-                    }
-                  }}
-                >
-                  {t('rules.modals.editor.form.actions.appendRule')}
-                </Button>
-              </Item>
-            </List>
-
-            <List
-              sx={{
-                width: '50%',
-                padding: '0 10px',
-              }}
-            >
-              <BaseSearchBox onSearch={(match) => setMatch(() => match)} />
-              <GroupedVirtualList
-                items={items}
-                renderItem={renderItem}
-                onReorder={onReorder}
-                style={{ height: 'calc(100% - 24px)', marginTop: '8px' }}
-              />
-            </List>
-          </>
+            }
+          >
+            {error}
+          </Alert>
         ) : (
-          <MonacoEditor
-            height="100%"
-            language="yaml"
-            value={currData}
-            theme={themeMode === 'light' ? 'light' : 'vs-dark'}
-            onMount={(editorInstance) => {
-              editorRef.current = editorInstance
-            }}
-            options={{
-              tabSize: 2, // 根据语言类型设置缩进大小
-              minimap: {
-                enabled: document.documentElement.clientWidth >= 1500, // 超过一定宽度显示minimap滚动条
-              },
-              mouseWheelZoom: true, // 按住Ctrl滚轮调节缩放比例
-              quickSuggestions: {
-                strings: true, // 字符串类型的建议
-                comments: true, // 注释类型的建议
-                other: true, // 其他类型的建议
-              },
-              padding: {
-                top: 33, // 顶部padding防止遮挡snippets
-              },
-              fontFamily: MONACO_FONT_FAMILY,
-              fontLigatures: false, // 连字符
-              smoothScrolling: true, // 平滑滚动
-            }}
-            onChange={(value) => setCurrData(value ?? '')}
-          />
+          <LinearProgress />
         )}
       </DialogContent>
-
       <DialogActions>
-        <Button onClick={onClose} variant="outlined">
-          {t('shared.actions.cancel')}
-        </Button>
-
-        <Button onClick={handleSave} variant="contained">
-          {t('shared.actions.save')}
-        </Button>
+        <Button onClick={onClose}>{t('shared.actions.cancel')}</Button>
       </DialogActions>
     </Dialog>
   )
 }
 
-const Item = styled(ListItem)(() => ({
-  padding: '5px 2px',
-}))
+const noRules: readonly RuleInput[] = []
+
+function RuleEditor({
+  source,
+  property,
+  profileUid,
+  requireCurrent = false,
+  initialRules = noRules,
+  onClose,
+}: Props & { source: Source }) {
+  const { t } = useTranslation()
+  const themeMode = useThemeMode()
+  const { refreshRules } = useAppRefreshers()
+  const mountedRef = useRef(false)
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+  const [original] = useState(() => {
+    try {
+      return readRuleDraft(source.text)
+    } catch {
+      return null
+    }
+  })
+  const [draft, setDraft] = useState(() => original ?? readRuleDraft(''))
+  const [advanced, setAdvanced] = useState(!original)
+  const [text, setText] = useState(source.text)
+  const [error, setError] = useState(() =>
+    original ? '' : t('rules.groups.invalidDocument'),
+  )
+  const [saving, setSaving] = useState(false)
+  const [discard, setDiscard] = useState(false)
+  const [edited, setEdited] = useState(false)
+  const { rows, members } = useMemo(
+    () => indexRules(draft, source.original),
+    [draft, source.original],
+  )
+  const policies = useMemo(
+    () => [...new Set([...builtinProxyPolicies, ...source.policies])],
+    [source],
+  )
+  const [ruleType, setRuleType] = useState(() => {
+    const type = initialRules.every(
+      (rule) => rule.type === initialRules[0]?.type,
+    )
+      ? initialRules[0]?.type
+      : 'DOMAIN'
+    return rules.find((rule) => rule.name === type) ?? rules[0]
+  })
+  const [content, setContent] = useState(() =>
+    initialRules.map((rule) => rule.value).join('\n'),
+  )
+  const [policy, setPolicy] = useState(() =>
+    initialRules.length
+      ? initialPolicy(initialRules, members, policies)
+      : builtinProxyPolicies[0],
+  )
+  const [noResolve, setNoResolve] = useState<boolean>()
+  const [groupName, setGroupName] = useState('')
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  const bulk = selected.size > 0
+  const address = addressTypes.has(ruleType.name)
+  const fieldEnabled = ruleType.required ?? true
+  const hasEntry = !!content.trim() || !fieldEnabled
+  const pendingBatch = bulk && (!!groupName.trim() || !!policy)
+  const pending = bulk ? pendingBatch : hasEntry || !!groupName.trim()
+  const activeRule = members.get(
+    ruleKey({ type: ruleType.name, value: content.trim() }),
+  )?.member
+  const noResolveValue = noResolve ?? activeRule?.noResolve ?? false
+  const selectionMode = (keys: string[]) => {
+    if (!!keys.length !== bulk) {
+      setPolicy(keys.length ? null : builtinProxyPolicies[0])
+      setGroupName('')
+    }
+    setSelected(new Set(keys))
+    setError('')
+  }
+  const stage = (next: RuleDraft) => {
+    setDraft(next)
+    setError('')
+    setEdited(true)
+  }
+  const clearEntry = () => {
+    selectionMode([])
+    setNoResolve(undefined)
+    setContent('')
+    setGroupName('')
+    if (!fieldEnabled) setRuleType(rules[0])
+  }
+  const validateDocument = (raw: string) => {
+    try {
+      return readRuleDraft(raw)
+    } catch {
+      throw new Error(t('rules.groups.invalidDocument'))
+    }
+  }
+  const compose = (section: 'prepend' | 'append' = 'prepend') => {
+    const group = groupName.trim()
+    if (group && !validGroupName(group))
+      throw new Error(t('rules.groups.invalidGroup'))
+    const invalid = t('rules.modals.editor.form.validation.invalidRule')
+    if (bulk) {
+      const targets = [...selected].map((key) => members.get(key)?.member)
+      if (targets.some((target) => !target)) throw new Error(invalid)
+      const next = policy
+        ? assignPolicy(
+            draft,
+            members,
+            targets.filter((target) => !!target),
+            policy,
+          )
+        : draft
+      return addMembers(next, group, [...selected])
+    }
+    const value = fieldEnabled ? content.trim() : ''
+    if (fieldEnabled && !value)
+      throw new Error(
+        t(
+          group
+            ? 'rules.groups.noTarget'
+            : 'rules.modals.editor.form.validation.conditionRequired',
+        ),
+      )
+    if (!policy || !policies.includes(policy))
+      throw new Error(t('rules.groups.choosePolicy'))
+    const type = ruleType.name
+    if (
+      address ||
+      ['PROCESS-PATH', 'PROCESS-NAME', 'SRC-IP-CIDR'].includes(type)
+    ) {
+      if (
+        !address &&
+        ((ruleType.validator && !ruleType.validator(value)) ||
+          !safePolicy(value))
+      )
+        throw new Error(invalid)
+      const { targets, line } = address
+        ? addressLines(value, type)
+        : { targets: [{ type, value }], line: undefined }
+      if (!targets) throw new Error(t('rules.groups.badLine', { line }))
+      const next = assignPolicy(draft, members, targets, policy, {
+        section,
+        noResolve: ruleType.noResolve ? noResolve : undefined,
+      })
+      return addMembers(next, group, targets.map(ruleKey))
+    }
+    if (ruleType.validator && !ruleType.validator(value))
+      throw new Error(invalid)
+    const raw =
+      type +
+      (value ? ',' + value : '') +
+      ',' +
+      policy +
+      (ruleType.noResolve && noResolve ? ',no-resolve' : '')
+    const list = draft[section]
+    if (list.includes(raw)) return draft
+    return {
+      ...draft,
+      [section]: section === 'prepend' ? [raw, ...list] : [...list, raw],
+    }
+  }
+  const addToDraft = (section: 'prepend' | 'append') => {
+    try {
+      stage(compose(section))
+      clearEntry()
+    } catch (reason) {
+      setError(errorDetail(reason))
+    }
+  }
+  const toggleAdvanced = () => {
+    try {
+      if (advanced) {
+        setDraft(validateDocument(text))
+      } else {
+        const next = pending ? compose() : draft
+        setText(next === original ? source.text : writeRuleDraft(next))
+      }
+      clearEntry()
+      setAdvanced(!advanced)
+    } catch (reason) {
+      setError(errorDetail(reason))
+    }
+  }
+  const close = () => {
+    if (saving) return
+    if (edited || text !== source.text) setDiscard(true)
+    else onClose()
+  }
+  const save = useLockFn(async () => {
+    if (saving) return
+    setError('')
+    setSaving(true)
+    try {
+      const next = advanced
+        ? validateDocument(text)
+        : pending
+          ? compose()
+          : draft
+      const data = advanced ? text : writeRuleDraft(next)
+      const result = await mutate(
+        () =>
+          saveRuleFile(property, data, source.text, profileUid, requireCurrent),
+        {
+          id: 'save-profile-file:' + property,
+          errorNotice: false,
+        },
+      )
+      if (!mountedRef.current) return
+      if (!result.ok || !result.value) {
+        setError(t('connections.ruleDialog.applyFailed'))
+        return
+      }
+      if (requireCurrent)
+        void refreshRules().catch((error) => showNotice.error(error))
+      showNotice.success(
+        requireCurrent
+          ? 'connections.ruleDialog.saved'
+          : 'shared.feedback.notifications.saved',
+      )
+      onClose()
+    } catch (reason) {
+      if (mountedRef.current) setError(errorDetail(reason))
+    } finally {
+      if (mountedRef.current) setSaving(false)
+    }
+  })
+
+  const label = (option: string) =>
+    Object.hasOwn(PROXY_POLICY_LABEL_KEYS, option)
+      ? t(PROXY_POLICY_LABEL_KEYS[option])
+      : option
+  const chooser = ruleType.name === 'RULE-SET' || ruleType.name === 'SUB-RULE'
+  const hasChanges = advanced
+    ? text !== source.text
+    : pending || draft !== original
+  return (
+    <>
+      <Dialog
+        open
+        fullWidth
+        maxWidth="lg"
+        onClose={close}
+        disableEnforceFocus={advanced}
+        slotProps={{
+          paper: {
+            sx: {
+              width: 'calc(100% - 32px)',
+              maxWidth: 1100,
+              m: 2,
+              height: 'min(740px, calc(100% - 32px))',
+              maxHeight: 'calc(100% - 32px)',
+            },
+          },
+        }}
+      >
+        <DialogTitle
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          {t('rules.modals.editor.title')}
+          <Button size="small" disabled={saving} onClick={toggleAdvanced}>
+            {t(
+              advanced
+                ? 'shared.editorModes.visualization'
+                : 'shared.editorModes.advanced',
+            )}
+          </Button>
+        </DialogTitle>
+        <DialogContent
+          inert={saving}
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.5,
+            pt: 1,
+            pb: 1,
+          }}
+        >
+          {advanced ? (
+            <MonacoEditor
+              height="100%"
+              language="yaml"
+              value={text}
+              theme={themeMode === 'light' ? 'light' : 'vs-dark'}
+              options={{
+                tabSize: 2,
+                minimap: {
+                  enabled: document.documentElement.clientWidth >= 1500,
+                },
+                mouseWheelZoom: true,
+                quickSuggestions: {
+                  strings: true,
+                  comments: true,
+                  other: true,
+                },
+                padding: { top: 24 },
+                fontFamily: MONACO_FONT_FAMILY,
+                fontLigatures: false,
+                smoothScrolling: true,
+              }}
+              onChange={(value) => setText(value ?? '')}
+            />
+          ) : (
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(248px, 40%) minmax(0, 1fr)',
+                gap: 2.5,
+                height: '100%',
+                minHeight: 0,
+                '@media (max-width: 700px)': {
+                  gridTemplateColumns: '1fr',
+                  gridTemplateRows: 'auto minmax(300px,1fr)',
+                  height: 'auto',
+                  minHeight: 'auto',
+                },
+              }}
+            >
+              <Stack
+                spacing={2}
+                sx={{ minWidth: 0, overflowY: 'auto', pt: 1, px: 0.25 }}
+                onChange={() => {
+                  setEdited(true)
+                  setError('')
+                }}
+              >
+                {bulk ? (
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <Typography variant="subtitle2">
+                      {t('rules.groups.selection', { count: selected.size })}
+                    </Typography>
+                    <Button size="small" onClick={() => selectionMode([])}>
+                      {t('rules.groups.cancelSelection')}
+                    </Button>
+                  </Box>
+                ) : (
+                  <>
+                    <Autocomplete
+                      size="small"
+                      disableClearable
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          label={t('rules.modals.editor.form.labels.type')}
+                        />
+                      )}
+                      options={rules}
+                      value={ruleType}
+                      getOptionLabel={(option) =>
+                        t(RULE_TYPE_LABEL_KEYS[option.name] ?? option.name)
+                      }
+                      onChange={(_, value) => {
+                        if (!addressTypes.has(value.name)) setGroupName('')
+                        setRuleType(value)
+                        setNoResolve(undefined)
+                        setError('')
+                      }}
+                    />
+                    {fieldEnabled &&
+                      (chooser ? (
+                        <Autocomplete
+                          size="small"
+                          options={
+                            ruleType.name === 'RULE-SET'
+                              ? source.ruleSets
+                              : source.subRules
+                          }
+                          value={content || null}
+                          onChange={(_, value) => {
+                            setContent(value ?? '')
+                            setEdited(true)
+                          }}
+                          renderInput={(params) => (
+                            <TextField
+                              {...params}
+                              label={t(
+                                'rules.modals.editor.form.labels.content',
+                              )}
+                            />
+                          )}
+                        />
+                      ) : (
+                        <TextField
+                          size="small"
+                          autoComplete="off"
+                          autoCorrect="off"
+                          autoCapitalize="off"
+                          spellCheck={false}
+                          label={t('rules.modals.editor.form.labels.content')}
+                          placeholder={
+                            address
+                              ? t('rules.groups.lineHint')
+                              : ruleType.example
+                          }
+                          value={content}
+                          multiline={address}
+                          maxRows={address ? 6 : undefined}
+                          onChange={(event) => setContent(event.target.value)}
+                        />
+                      ))}
+                  </>
+                )}
+                <Autocomplete
+                  size="small"
+                  options={policies}
+                  value={policy}
+                  getOptionLabel={label}
+                  onChange={(_, value) => {
+                    setPolicy(value)
+                    setEdited(true)
+                    setError('')
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      label={t('rules.modals.editor.form.labels.proxyPolicy')}
+                      placeholder={
+                        bulk
+                          ? t('rules.groups.keepPolicy')
+                          : t('rules.groups.choosePolicy')
+                      }
+                    />
+                  )}
+                />
+                {!bulk && ruleType.noResolve && (
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={noResolveValue}
+                        onChange={() => setNoResolve(!noResolveValue)}
+                      />
+                    }
+                    label={t('rules.modals.editor.form.toggles.noResolve')}
+                  />
+                )}
+                {(bulk || address) && (
+                  <Autocomplete
+                    size="small"
+                    freeSolo
+                    options={draft.groups.map((group) => group.name)}
+                    value={groupName || null}
+                    inputValue={groupName}
+                    onInputChange={(_, value, reason) => {
+                      if (reason !== 'reset') {
+                        setGroupName(value)
+                        setEdited(true)
+                        setError('')
+                      }
+                    }}
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        label={t('rules.groups.groupName')}
+                        placeholder={t('rules.groups.groupHint')}
+                      />
+                    )}
+                  />
+                )}
+                {bulk ? (
+                  <Button
+                    variant="outlined"
+                    disabled={!pendingBatch}
+                    onClick={() => addToDraft('prepend')}
+                  >
+                    {t('rules.groups.applySelection')}
+                  </Button>
+                ) : (
+                  <Stack spacing={1}>
+                    <Button
+                      variant="outlined"
+                      startIcon={<VerticalAlignTopRounded />}
+                      onClick={() => addToDraft('prepend')}
+                    >
+                      {t('rules.modals.editor.form.actions.prependRule')}
+                    </Button>
+                    <Button
+                      startIcon={<VerticalAlignBottomRounded />}
+                      onClick={() => addToDraft('append')}
+                    >
+                      {t('rules.modals.editor.form.actions.appendRule')}
+                    </Button>
+                  </Stack>
+                )}
+              </Stack>
+              <RuleSelection
+                draft={draft}
+                rows={rows}
+                selected={selected}
+                allowSelection={bulk || !hasEntry}
+                select={selectionMode}
+                change={stage}
+              />
+            </Box>
+          )}
+        </DialogContent>
+        {error && (
+          <Alert
+            severity="error"
+            sx={{
+              mx: 2,
+              overflowWrap: 'anywhere',
+              maxHeight: 120,
+              overflow: 'auto',
+            }}
+          >
+            {error}
+          </Alert>
+        )}
+        <DialogActions>
+          <Button onClick={close} disabled={saving}>
+            {t('shared.actions.cancel')}
+          </Button>
+          <Button
+            onClick={save}
+            variant="contained"
+            loading={saving}
+            disabled={!hasChanges}
+          >
+            {t(
+              requireCurrent
+                ? 'connections.ruleDialog.saveAndApply'
+                : 'shared.actions.save',
+            )}
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog open={discard} onClose={() => setDiscard(false)}>
+        <DialogTitle>{t('rules.groups.discard')}</DialogTitle>
+        <DialogActions>
+          <Button onClick={() => setDiscard(false)}>
+            {t('shared.actions.cancel')}
+          </Button>
+          <Button color="error" onClick={onClose}>
+            {t('shared.actions.confirm')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  )
+}

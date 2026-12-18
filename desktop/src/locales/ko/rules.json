@@ -21,6 +21,28 @@
       }
     }
   },
+  "groups": {
+    "filter": "모든 규칙",
+    "selection": "{{count}}개 선택됨",
+    "cancelSelection": "선택 해제",
+    "selectVisible": "필터 결과 전체 선택",
+    "groupName": "그룹에 추가(선택 사항)",
+    "groupHint": "새 그룹 또는 기존 그룹",
+    "groupLabel": "규칙 그룹",
+    "deleteGroup": "그룹만 삭제하고 규칙 유지",
+    "removeMembers": "그룹에서 제거",
+    "keepPolicy": "기존 정책 유지",
+    "lineHint": "한 줄에 도메인 또는 IP 하나씩 입력",
+    "badLine": "{{line}}번째 줄의 입력이 올바르지 않습니다",
+    "invalidDocument": "규칙 파일이 올바르지 않습니다. 고급 모드에서 확인하세요.",
+    "invalidGroup": "올바른 그룹 이름을 64자 이내로 입력하세요.",
+    "discard": "저장하지 않은 변경 사항을 버리시겠습니까?",
+    "noMatch": "일치하는 규칙이 없습니다",
+    "noRules": "아직 규칙이 없습니다",
+    "choosePolicy": "프록시 정책 선택",
+    "applySelection": "선택 항목에 적용",
+    "noTarget": "먼저 규칙을 추가하거나 선택하세요"
+  },
   "modals": {
     "editor": {
       "form": {

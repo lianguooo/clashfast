@@ -10,6 +10,7 @@ import (
 
 	"github.com/metacubex/bbolt"
 	"github.com/metacubex/mihomo/adapter/inbound"
+	"github.com/metacubex/mihomo/adapter/outbound"
 	"github.com/metacubex/mihomo/component/geodata"
 	"github.com/metacubex/mihomo/component/profile/cachefile"
 	C "github.com/metacubex/mihomo/constant"
@@ -164,7 +165,8 @@ func (b *browserManager) bind(input BrowserBinding) BrowserPort {
 		b.close(lease)
 		lease = nil
 	}
-	if lease == nil {
+	newBinding := lease == nil
+	if newBinding {
 		if len(b.leases) >= maxBrowserBindings {
 			return unavailable
 		}
@@ -184,6 +186,16 @@ func (b *browserManager) bind(input BrowserBinding) BrowserPort {
 	if !b.refresh() || b.leases[input] != lease || lease.closed.Load() {
 		b.close(lease)
 		return unavailable
+	}
+	// bindV3 is also the heartbeat. Only a newly committed lease is a
+	// selection, and system mode has no specific outgoing transport.
+	if newBinding && input.Mode != "system" {
+		selected := b.snapshot.resolve(input.ID, tunnel.Proxies(), tunnel.Providers())
+		if selected == nil {
+			b.close(lease)
+			return unavailable
+		}
+		outbound.SelectPreconnect(selected.Adapter())
 	}
 	lease.expires = time.Now().Add(browserLeaseTTL)
 	port := lease.port

@@ -81,6 +81,10 @@ func TestWaylineBackoff(t *testing.T) {
 	}
 }
 
+type wrappedSpare struct{ net.Conn }
+
+func (c wrappedSpare) NetConn() net.Conn { return c.Conn }
+
 // TestWaylineDiscardStaleAndClosed 验证过期连接与对端已关闭半开连接会被丢弃，且探活不消费字节。
 func TestWaylineDiscardStaleAndClosed(t *testing.T) {
 	p := newSparePool(4)
@@ -96,6 +100,10 @@ func TestWaylineDiscardStaleAndClosed(t *testing.T) {
 		}
 		if i == 2 {
 			b.Write([]byte{0x17})
+			if socketUsable(a) {
+				t.Fatal("unsolicited plaintext accepted on raw spare")
+			}
+			s.conn = wrappedSpare{a}
 		}
 		p.ready = append(p.ready, s)
 	}

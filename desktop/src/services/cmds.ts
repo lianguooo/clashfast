@@ -74,6 +74,23 @@ export async function saveProfileFile(index: string, fileData: string) {
   return (await commands.saveProfileFile(index, fileData)).status === 'valid'
 }
 
+export async function saveRuleFile(
+  index: string,
+  fileData: string,
+  expectedContent: string,
+  profileUid: string,
+  requireCurrent: boolean,
+) {
+  const outcome = await commands.saveRuleFile(
+    index,
+    fileData,
+    expectedContent,
+    profileUid,
+    requireCurrent,
+  )
+  return outcome.status === 'valid'
+}
+
 export async function importProfile(url: string, option?: IProfileOption) {
   return commands.importProfile(url, option || { with_proxy: true })
 }

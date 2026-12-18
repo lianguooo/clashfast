@@ -21,6 +21,28 @@
       }
     }
   },
+  "groups": {
+    "filter": "すべてのルール",
+    "selection": "{{count}} 件選択中",
+    "cancelSelection": "選択解除",
+    "selectVisible": "絞り込み結果を全選択",
+    "groupName": "グループに追加（任意）",
+    "groupHint": "新規または既存のグループ",
+    "groupLabel": "ルールグループ",
+    "deleteGroup": "ルールを残してグループを削除",
+    "removeMembers": "グループから除外",
+    "keepPolicy": "現在のポリシーを維持",
+    "lineHint": "ドメインまたは IP を 1 行に 1 件入力",
+    "badLine": "{{line}} 行目の入力が無効です",
+    "invalidDocument": "ルールファイルが無効です。詳細モードで確認してください。",
+    "invalidGroup": "有効なグループ名を 64 文字以内で入力してください。",
+    "discard": "未保存の変更を破棄しますか？",
+    "noMatch": "一致するルールがありません",
+    "noRules": "ルールはまだありません",
+    "choosePolicy": "プロキシポリシーを選択",
+    "applySelection": "選択項目に適用",
+    "noTarget": "先にルールを追加または選択してください"
+  },
   "modals": {
     "editor": {
       "form": {

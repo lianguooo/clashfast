@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Newest first",
     "showAscending": "Oldest first"
+  },
+  "routes": {
+    "filter": "通信フィルター",
+    "all": "すべて",
+    "proxy": "プロキシ",
+    "direct": "直接",
+    "addRule": "ルールを追加",
+    "addResults": "一括追加 ({{count}})",
+    "noMatch": "一致するログはありません"
   }
 }

@@ -577,11 +577,12 @@ func version(w http.ResponseWriter, r *http.Request) {
 	render.JSON(w, r, render.M{"meta": C.Meta, "version": C.Version})
 }
 
-// Native messaging and pool statistics are never installed on the public TCP controller.
+// Native messaging, explicit selections and pool statistics are never installed on the public TCP controller.
 func localRouter(cfg *Config) http.Handler {
 	r := router(cfg.IsDebug, "", cfg.DohServer, cfg.Cors)
 	r.Get("/wayline/nodesV3", browserNodes)
 	r.Get("/wayline/poolV1", poolStats)
 	r.Post("/wayline/bindV3", browserBind)
+	r.Post("/wayline/preconnectV1", preconnectSelected)
 	return r
 }

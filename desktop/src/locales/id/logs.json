@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Newest first",
     "showAscending": "Oldest first"
+  },
+  "routes": {
+    "filter": "Filter lalu lintas",
+    "all": "Semua",
+    "proxy": "Proksi",
+    "direct": "Langsung",
+    "addRule": "Tambah aturan",
+    "addResults": "Tambahkan ({{count}})",
+    "noMatch": "Tidak ada log yang cocok"
   }
 }

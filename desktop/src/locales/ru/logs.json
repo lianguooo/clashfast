@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Сначала новые",
     "showAscending": "Сначала старые"
+  },
+  "routes": {
+    "filter": "Фильтр трафика",
+    "all": "Все",
+    "proxy": "Прокси",
+    "direct": "Напрямую",
+    "addRule": "Добавить правило",
+    "addResults": "Добавить ({{count}})",
+    "noMatch": "Нет подходящих записей"
   }
 }

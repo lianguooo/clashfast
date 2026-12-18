@@ -21,6 +21,28 @@
       }
     }
   },
+  "groups": {
+    "filter": "Tüm kurallar",
+    "selection": "{{count}} seçildi",
+    "cancelSelection": "Seçimi temizle",
+    "selectVisible": "Filtrelenenleri seç",
+    "groupName": "Gruba ekle (isteğe bağlı)",
+    "groupHint": "Yeni veya mevcut grup",
+    "groupLabel": "Kural grubu",
+    "deleteGroup": "Grubu sil, kuralları koru",
+    "removeMembers": "Gruptan çıkar",
+    "keepPolicy": "Mevcut politikaları koru",
+    "lineHint": "Her satıra bir alan adı veya IP",
+    "badLine": "{{line}}. satırdaki değer geçersiz",
+    "invalidDocument": "Kural dosyası geçersiz. Gelişmiş modda inceleyin.",
+    "invalidGroup": "En fazla 64 karakterlik geçerli bir grup adı girin.",
+    "discard": "Kaydedilmemiş değişiklikler silinsin mi?",
+    "noMatch": "Eşleşen kural yok",
+    "noRules": "Henüz kural yok",
+    "choosePolicy": "Vekil politikası seçin",
+    "applySelection": "Seçilenlere uygula",
+    "noTarget": "Önce kural ekleyin veya seçin"
+  },
   "modals": {
     "editor": {
       "form": {

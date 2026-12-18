@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "按時間倒序",
     "showAscending": "按時間正序"
+  },
+  "routes": {
+    "filter": "流量篩選",
+    "all": "全部",
+    "proxy": "代理",
+    "direct": "直連",
+    "addRule": "新增規則",
+    "addResults": "批次新增 ({{count}})",
+    "noMatch": "沒有符合的日誌"
   }
 }

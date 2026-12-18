@@ -37,7 +37,7 @@ export function PreconnectStatsPanel() {
           </Button>
         }
       >
-        暂时无法读取预连接统计，将自动重试。请确认内核运行正常。
+        暂时无法读取预连接统计，将自动重试。
       </Alert>
     )
   }
@@ -62,7 +62,7 @@ export function PreconnectStatsPanel() {
         value={(100 * used) / capacity}
         sx={{ borderRadius: 1 }}
       />
-      <TableContainer sx={{ maxHeight: 242 }}>
+      <TableContainer sx={{ maxHeight: '45vh' }}>
         <Table
           stickyHeader
           size="small"
@@ -132,11 +132,11 @@ export function PreconnectStatsPanel() {
           </TableBody>
         </Table>
       </TableContainer>
-      <Typography variant="caption" color="text.secondary">
-        {nodes.length === 0
-          ? '暂无数据。首次使用兼容节点后，这里会显示该节点的统计。'
-          : '请求直接取到备用连接时记为命中。命中率为“—”表示暂无样本。'}
-      </Typography>
+      {nodes.length === 0 && (
+        <Typography variant="body2" color="text.secondary">
+          暂无数据
+        </Typography>
+      )}
     </Stack>
   )
 }

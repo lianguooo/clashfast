@@ -163,6 +163,20 @@ export const commands = {
   /**  保存profiles的配置 */
   saveProfileFile: (index: string, fileData: string | null) =>
     __TAURI_INVOKE<ValidationOutcome>('save_profile_file', { index, fileData }),
+  saveRuleFile: (
+    index: string,
+    fileData: string,
+    expectedContent: string,
+    profileUid: string,
+    requireCurrent: boolean,
+  ) =>
+    __TAURI_INVOKE<ValidationOutcome>('save_rule_file', {
+      index,
+      fileData,
+      expectedContent,
+      profileUid,
+      requireCurrent,
+    }),
   getNextUpdateTime: (uid: string) =>
     __TAURI_INVOKE<number | null>('get_next_update_time', { uid }),
   createLocalBackup: () => __TAURI_INVOKE<null>('create_local_backup'),

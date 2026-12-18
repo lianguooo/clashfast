@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Önce en yeni",
     "showAscending": "Önce en eski"
+  },
+  "routes": {
+    "filter": "Trafiği filtrele",
+    "all": "Tümü",
+    "proxy": "Vekil",
+    "direct": "Doğrudan",
+    "addRule": "Kural ekle",
+    "addResults": "Ekle ({{count}})",
+    "noMatch": "Eşleşen kayıt yok"
   }
 }

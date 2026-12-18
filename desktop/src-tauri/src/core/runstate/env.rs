@@ -1,6 +1,8 @@
 //! Adapters between Run State and the real or scripted machine it observes.
 
 use anyhow::{Context as _, Result};
+use clash_verge_service_ipc::{CoreRequirement, core_file_name, management::sha256_file};
+use std::path::Path;
 
 use super::health::{PendingAction, RunState};
 use super::probe::ServiceVersionReply;
@@ -25,6 +27,35 @@ pub trait RunStateEnv: Send + Sync + 'static {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RealEnv;
 
+fn bundled_core_requirement(path: &Path) -> Result<CoreRequirement> {
+    anyhow::ensure!(path.is_file(), "bundled service core is missing");
+    Ok(CoreRequirement {
+        name: core_file_name(),
+        sha256: Some(sha256_file(path).context("failed to hash the bundled service core")?),
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn clashfast_core_requirement_pins_bytes_and_rejects_a_missing_bundle() -> Result<()> {
+    use std::io::Write as _;
+
+    let path = std::env::temp_dir().join(format!("clashfast-core-{}", nanoid::nanoid!()));
+    std::fs::File::create_new(&path)?.write_all(b"abc")?;
+    let initial = bundled_core_requirement(&path)?;
+    std::fs::write(&path, b"abd")?;
+    let updated = bundled_core_requirement(&path)?;
+    std::fs::remove_file(&path)?;
+    assert_eq!(initial.name, core_file_name());
+    assert_eq!(
+        initial.sha256.as_deref(),
+        Some("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    );
+    assert_ne!(initial.sha256, updated.sha256);
+    assert!(bundled_core_requirement(&path).is_err());
+    Ok(())
+}
+
 impl RunStateEnv for RealEnv {
     async fn probe_service_version(&self) -> Result<ServiceVersionReply> {
         // The IPC client would otherwise back off for about two minutes before failing.
@@ -35,17 +66,25 @@ impl RunStateEnv for RealEnv {
         {
             anyhow::bail!(reason);
         }
-        let response = clash_verge_service_ipc::get_version().await?;
+        // The service rejects concurrent hash inspections. Only lifecycle probes need this lock.
+        static PROBE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+        let _probe = PROBE.lock().await;
+        let mut response = clash_verge_service_ipc::get_version().await?;
         let core = if response.code == 0
             && response.data.as_ref().is_some_and(|info| {
-                info.supports_client(
-                    clash_verge_service_ipc::ProtocolVersion::current(),
-                    clash_verge_service_ipc::MIN_REQUIRED_SERVICE_REVISION,
-                )
+                info.build_version == clash_verge_service_ipc::VERSION
+                    && info.supports_client(
+                        clash_verge_service_ipc::ProtocolVersion::current(),
+                        clash_verge_service_ipc::MIN_REQUIRED_SERVICE_REVISION,
+                    )
             }) {
-            let name = clash_verge_service_ipc::core_file_name();
-            let requirements = [clash_verge_service_ipc::CoreRequirement { name, sha256: None }];
+            let requirement =
+                tokio::task::spawn_blocking(|| bundled_core_requirement(&crate::core::service::service_core_path()?))
+                    .await
+                    .context("bundled core inspection did not finish")??;
+            let requirements = [requirement];
             let status = clash_verge_service_ipc::inspect_installation(&requirements).await?;
+            response.data = Some(status.protocol);
             status
                 .cores
                 .into_iter()

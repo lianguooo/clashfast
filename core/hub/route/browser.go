@@ -6,6 +6,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/metacubex/chi/render"
 	"github.com/metacubex/http"
@@ -26,43 +27,52 @@ func browserNodes(w http.ResponseWriter, r *http.Request) {
 
 // Use tokens to reject duplicate fields, case aliases, non-string values,
 // trailing JSON and unknown keys rather than silently choosing a binding.
-func parseBrowserBinding(r io.Reader) (executor.BrowserBinding, bool) {
-	var input executor.BrowserBinding
-	data, err := io.ReadAll(io.LimitReader(r, 1025))
-	if err != nil || len(data) > 1024 {
+func parseLocalPair(r io.Reader, first, second string, limit int) (map[string]string, bool) {
+	input := make(map[string]string, 2)
+	data, err := io.ReadAll(io.LimitReader(r, int64(limit)+1))
+	if err != nil || len(data) > limit || !utf8.Valid(data) {
 		return input, false
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
 		return input, false
 	}
-	seen := map[string]bool{}
 	for dec.More() {
 		key, err := dec.Token()
 		field, ok := key.(string)
-		if err != nil || !ok || seen[field] {
+		if _, found := input[field]; err != nil || !ok || found || (field != first && field != second) {
 			return input, false
 		}
-		seen[field] = true
 		val, err := dec.Token()
 		str, ok := val.(string)
 		if err != nil || !ok {
 			return input, false
 		}
-		switch field {
-		case "mode":
-			input.Mode = str
-		case "id":
-			input.ID = str
-		default:
-			return input, false
-		}
+		input[field] = str
 	}
 	if end, err := dec.Token(); err != nil || end != json.Delim('}') {
 		return input, false
 	}
 	_, err = dec.Token()
-	return input, err == io.EOF && seen["mode"] && seen["id"] && input.Valid()
+	return input, err == io.EOF && len(input) == 2
+}
+
+func parseBrowserBinding(r io.Reader) (executor.BrowserBinding, bool) {
+	fields, ok := parseLocalPair(r, "mode", "id", 1024)
+	input := executor.BrowserBinding{Mode: fields["mode"], ID: fields["id"]}
+	return input, ok && input.Valid()
+}
+
+func preconnectSelected(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	fields, ok := parseLocalPair(r.Body, "group", "name", 4096)
+	if !ok || r.URL.RawQuery != "" || strings.TrimSpace(fields["group"]) == "" || strings.TrimSpace(fields["name"]) == "" {
+		render.Status(r, http.StatusBadRequest)
+		render.JSON(w, r, ErrBadRequest)
+		return
+	}
+	executor.PreconnectSelected(fields["group"], fields["name"])
+	render.NoContent(w, r)
 }
 
 func browserBind(w http.ResponseWriter, r *http.Request) {

@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Mais recentes primeiro",
     "showAscending": "Mais antigos primeiro"
+  },
+  "routes": {
+    "filter": "Filtrar tráfego",
+    "all": "Todos",
+    "proxy": "Proxy",
+    "direct": "Direto",
+    "addRule": "Adicionar regra",
+    "addResults": "Adicionar ({{count}})",
+    "noMatch": "Nenhum registro encontrado"
   }
 }

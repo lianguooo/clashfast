@@ -33,6 +33,18 @@ use probe::{CurrentServiceProbe, classify_service_health, probe_outcome};
 /// The process-wide Run State, observing the real machine.
 pub static RUN_STATE: LazyLock<RunStateStore<RealEnv>> = LazyLock::new(|| RunStateStore::new(RealEnv));
 
+/// Retrying a confirmed mismatch or implicitly allowing Sidecar would bypass the upgrade decision.
+#[derive(Debug)]
+pub(super) struct IncompatibleService(String);
+
+impl std::fmt::Display for IncompatibleService {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for IncompatibleService {}
+
 /// Distinguishes silence from a reply that updated Service health with a rejection.
 #[derive(Debug)]
 pub enum ReadyWaitError {
@@ -164,7 +176,7 @@ impl<E: RunStateEnv> RunStateStore<E> {
             }
             ServiceVersionCheck::NeedsReinstall(error) => {
                 self.observe(ServiceHealth::VersionMismatch);
-                bail!(error)
+                bail!(IncompatibleService(error))
             }
         }
     }

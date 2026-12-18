@@ -905,7 +905,6 @@ const ProfileItemBase = (props: ProfileItemProps) => {
           profileUid={uid!}
           property={option?.rules ?? ''}
           open={true}
-          onSave={(prev, curr) => onSave?.(id, prev, curr)}
           onClose={() => setRulesOpen(false)}
         />
       )}

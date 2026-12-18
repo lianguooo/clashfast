@@ -21,6 +21,28 @@
       }
     }
   },
+  "groups": {
+    "filter": "全部规则",
+    "selection": "已选 {{count}} 条",
+    "cancelSelection": "取消选择",
+    "selectVisible": "全选筛选结果",
+    "groupName": "加入规则组（选填）",
+    "groupHint": "输入组名或选择已有组",
+    "groupLabel": "规则组",
+    "deleteGroup": "解散组，保留规则",
+    "removeMembers": "从组中移除所选",
+    "keepPolicy": "保留原策略",
+    "lineHint": "域名或 IP，每行一条",
+    "badLine": "第 {{line}} 行格式不正确",
+    "invalidDocument": "规则文件格式有误，请在高级模式中检查。",
+    "invalidGroup": "请输入不超过 64 个字符的有效组名。",
+    "discard": "放弃未保存的修改？",
+    "noMatch": "没有匹配的规则",
+    "noRules": "暂无规则",
+    "choosePolicy": "请选择代理策略",
+    "applySelection": "应用到所选",
+    "noTarget": "请先添加或选择规则"
+  },
   "modals": {
     "editor": {
       "form": {

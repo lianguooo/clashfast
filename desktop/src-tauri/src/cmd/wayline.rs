@@ -12,11 +12,8 @@ pub async fn wayline_save(input: String) -> Result<String, String> {
     wayline::save(&input).await.map_err(|error| error.to_string())
 }
 
-use crate::{
-    core::{CoreManager, manager::RunningMode},
-    utils::dirs,
-};
-use std::{collections::HashSet, path::Path, time::Duration};
+use crate::core::{CoreManager, preconnect};
+use std::{collections::HashSet, path::Path};
 
 #[derive(serde::Deserialize, serde::Serialize, specta::Type)]
 #[serde(deny_unknown_fields)]
@@ -79,15 +76,10 @@ impl PreconnectStats {
 }
 
 async fn read_pool_stats(path: &Path) -> anyhow::Result<PreconnectStats> {
-    let builder = reqwest::Client::builder()
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(2));
-    #[cfg(unix)]
-    let builder = builder.unix_socket(path);
-    #[cfg(windows)]
-    let builder = builder.windows_named_pipe(path.as_os_str());
-    let mut response = builder.build()?.get("http://localhost/wayline/poolV1").send().await?;
+    let mut response = preconnect::client(path)?
+        .get("http://localhost/wayline/poolV1")
+        .send()
+        .await?;
     anyhow::ensure!(response.status() == reqwest::StatusCode::OK);
     let mut data = Vec::new();
     while let Some(chunk) = response.chunk().await? {
@@ -106,12 +98,7 @@ pub async fn clashfast_pool_stats() -> Result<PreconnectStats, String> {
     let manager = CoreManager::global();
     let generation = manager.current_core_readiness_generation();
     let mode = manager.get_running_mode();
-    let path = match *mode {
-        RunningMode::Sidecar => dirs::sidecar_ipc_path(),
-        RunningMode::Service => dirs::ipc_path(),
-        RunningMode::NotRunning => return Err(UNAVAILABLE.into()),
-    }
-    .map_err(|_| UNAVAILABLE)?;
+    let path = preconnect::socket(*mode).map_err(|_| UNAVAILABLE)?;
     let stats = read_pool_stats(&path).await.map_err(|_| UNAVAILABLE)?;
     if generation != manager.current_core_readiness_generation()
         || !std::sync::Arc::ptr_eq(&mode, &manager.get_running_mode())

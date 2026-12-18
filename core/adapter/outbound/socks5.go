@@ -45,6 +45,14 @@ type Socks5Option struct {
 
 // StreamConnContext implements C.ProxyAdapter
 func (ss *Socks5) StreamConnContext(ctx context.Context, c net.Conn, metadata *C.Metadata) (net.Conn, error) {
+	c, err := ss.streamTLSConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return ss.streamConnContext(ctx, c, metadata)
+}
+
+func (ss *Socks5) streamTLSConn(ctx context.Context, c net.Conn) (net.Conn, error) {
 	if ss.tls {
 		cc := tls.Client(c, ss.tlsConfig)
 		err := cc.HandshakeContext(ctx)
@@ -54,6 +62,10 @@ func (ss *Socks5) StreamConnContext(ctx context.Context, c net.Conn, metadata *C
 		}
 	}
 
+	return c, nil
+}
+
+func (ss *Socks5) streamConnContext(ctx context.Context, c net.Conn, metadata *C.Metadata) (net.Conn, error) {
 	var user *socks5.User
 	if ss.user != "" {
 		user = &socks5.User{

@@ -70,11 +70,11 @@ sh scripts/cores.sh $scope
   pnpm install --frozen-lockfile --ignore-scripts --config.minimumReleaseAge=5760
   export PATH="$PWD/node_modules/.bin:$PATH"
   tsrs -p . --noEmit
-  vitest run wayline get-system notice-manager clash-core-viewer
+  vitest run wayline get-system notice-manager clash-core-viewer rule-groups log-route
   vite build
   touch src-tauri/tauri.conf.json src-tauri/src/lib.rs
   export CARGO_TARGET_DIR="$WK/target"
-  cargo test --locked --release -p clash-verge --lib -- wayline clashfast_core_tests core_occupancy_explanation core::runstate::probe
+  cargo test --locked --release -p clash-verge --lib -- wayline clashfast_core_tests core_occupancy_explanation core::runstate::probe config::rule_file clashfast_core_requirement windows_service_mismatch
   cargo test --locked --release -p clash-verge --lib core::updater
   cargo build --locked --release -p clash-verge --bin clash-verge --example verify-update
   [ "$scope" != --mac-only ] || exit 0

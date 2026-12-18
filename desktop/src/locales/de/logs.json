@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Neueste zuerst",
     "showAscending": "Älteste zuerst"
+  },
+  "routes": {
+    "filter": "Verkehr filtern",
+    "all": "Alle",
+    "proxy": "Proxy",
+    "direct": "Direkt",
+    "addRule": "Regel hinzufügen",
+    "addResults": "Hinzufügen ({{count}})",
+    "noMatch": "Keine passenden Protokolle"
   }
 }

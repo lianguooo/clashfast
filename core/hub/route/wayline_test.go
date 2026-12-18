@@ -94,3 +94,36 @@ func TestWaylinePoolLocalOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestWaylinePreconnectSelectionIPC(t *testing.T) {
+	local, public := localRouter(&Config{}), router(false, "", "", Cors{})
+	good := `{"group":"组","name":"出口"}`
+	for _, tc := range []struct {
+		public              bool
+		method, query, body string
+		status              int
+	}{
+		{true, "POST", "", good, 404},
+		{false, "POST", "", good, 204},
+		{false, "GET", "", "", 405},
+		{false, "POST", "?name=test", good, 400},
+		{false, "POST", "", `{"group":"a","name":""}`, 400},
+		{false, "POST", "", `{"group":"a","name":"n","server":"host"}`, 400},
+		{false, "POST", "", `{"group":"a","name":"n","name":"other"}`, 400},
+		{false, "POST", "", `{"Group":"a","name":"n"}`, 400},
+		{false, "POST", "", `{"group":"a","name":1}`, 400},
+		{false, "POST", "", good + `{}`, 400},
+		{false, "POST", "", good + strings.Repeat(" ", 4096), 400},
+	} {
+		r := httptest.NewRequest(tc.method, "/wayline/preconnectV1"+tc.query, strings.NewReader(tc.body))
+		w := httptest.NewRecorder()
+		if tc.public {
+			public.ServeHTTP(w, r)
+		} else {
+			local.ServeHTTP(w, r)
+		}
+		if w.Code != tc.status || (!tc.public && tc.method == "POST" && w.Header().Get("Cache-Control") != "no-store") {
+			t.Fatalf("%+v got %d", tc, w.Code)
+		}
+	}
+}

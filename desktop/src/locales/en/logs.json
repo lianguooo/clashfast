@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Newest first",
     "showAscending": "Oldest first"
+  },
+  "routes": {
+    "filter": "Traffic filter",
+    "all": "All",
+    "proxy": "Proxy",
+    "direct": "Direct",
+    "addRule": "Add rule",
+    "addResults": "Add {{count}} rules",
+    "noMatch": "No matching logs"
   }
 }

@@ -1,4 +1,4 @@
-import { Box } from '@mui/material'
+import { Box, Button } from '@mui/material'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -10,6 +10,7 @@ import {
   type VirtualListHandle,
 } from '@/components/base'
 import { ScrollTopButton } from '@/components/layout/scroll-top-button'
+import { useActiveRulesEditor } from '@/components/profile/active-rules-editor'
 import { ProviderButton } from '@/components/rule/provider-button'
 import RuleItem from '@/components/rule/rule-item'
 import { usePageSearch } from '@/hooks/use-page-search'
@@ -18,6 +19,7 @@ import { useAppRefreshers, useRulesData } from '@/providers/app-data-context'
 
 const RulesPage = () => {
   const { t } = useTranslation()
+  const editor = useActiveRulesEditor()
   const { rules = [] } = useRulesData()
   const { refreshRules, refreshRuleProviders } = useAppRefreshers()
   const { searchState, match, onSearch } = usePageSearch('rules')
@@ -61,6 +63,17 @@ const RulesPage = () => {
       }}
       header={
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Button
+            size="small"
+            variant="contained"
+            disabled={!editor.canEdit}
+            title={
+              editor.canEdit ? undefined : t('connections.ruleDialog.noProfile')
+            }
+            onClick={() => editor.open()}
+          >
+            {t('rules.modals.editor.title')}
+          </Button>
           <ProviderButton />
         </Box>
       }
@@ -102,6 +115,7 @@ const RulesPage = () => {
       ) : (
         <BaseEmpty />
       )}
+      {editor.editor}
     </BasePage>
   )
 }

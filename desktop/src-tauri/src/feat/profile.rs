@@ -127,6 +127,7 @@ pub async fn switch_proxy_node(group_name: &str, proxy_name: &str, unfix: bool) 
         mihomo.unfixed_proxy(group_name).await?;
     } else {
         mihomo.select_node_for_group(group_name, proxy_name).await?;
+        crate::core::preconnect::selected(group_name, proxy_name);
     }
 
     let save_result = if unfix {

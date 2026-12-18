@@ -1,22 +1,32 @@
-import { Box, Button, Snackbar, useTheme } from '@mui/material'
+import {
+  Box,
+  Button,
+  MenuItem,
+  Select,
+  Snackbar,
+  useTheme,
+} from '@mui/material'
 import { useLockFn } from 'ahooks'
 import dayjs from 'dayjs'
-import { useCallback, useImperativeHandle, useState, type Ref } from 'react'
+import {
+  useCallback,
+  useImperativeHandle,
+  useState,
+  useEffect,
+  type Ref,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { closeConnection } from 'tauri-plugin-mihomo-api'
 
-import { useProfiles } from '@/hooks/use-profiles'
+import { useActiveRulesEditor } from '@/components/profile/active-rules-editor'
+import type { RuleInput } from '@/components/profile/rule-groups'
 import parseTraffic from '@/utils/parse-traffic'
 
 import {
   getConnectionRuleTargets,
+  getConnectionRootDomain,
   type ConnectionRuleKind,
 } from './connection-rule'
-import {
-  ConnectionRuleDialog,
-  type ConnectionRuleTarget,
-} from './connection-rule-dialog'
-
 export interface ConnectionDetailRef {
   open: (
     detail: IConnectionsItem,
@@ -33,9 +43,7 @@ export function ConnectionDetail({ ref }: { ref?: Ref<ConnectionDetailRef> }) {
   const [preferredKind, setPreferredKind] =
     useState<ConnectionRuleKind>('domain')
   const theme = useTheme()
-  const [ruleTarget, setRuleTarget] = useState<ConnectionRuleTarget | null>(
-    null,
-  )
+  const rules = useActiveRulesEditor()
 
   const onClose = useCallback(() => {
     setOpen(false)
@@ -83,20 +91,16 @@ export function ConnectionDetail({ ref }: { ref?: Ref<ConnectionDetailRef> }) {
               closed={closed}
               preferredKind={preferredKind}
               onClose={onClose}
+              canEdit={rules.canEdit}
               onAddRule={(target) => {
-                setRuleTarget(target)
+                rules.open([target])
                 onClose()
               }}
             />
           ) : null
         }
       />
-      {ruleTarget && (
-        <ConnectionRuleDialog
-          target={ruleTarget}
-          onClose={() => setRuleTarget(null)}
-        />
-      )}
+      {rules.editor}
     </>
   )
 }
@@ -106,7 +110,8 @@ interface InnerProps {
   closed: boolean
   preferredKind: ConnectionRuleKind
   onClose?: () => void
-  onAddRule: (target: ConnectionRuleTarget) => void
+  canEdit: boolean
+  onAddRule: (target: RuleInput) => void
 }
 
 const InnerConnectionDetail = ({
@@ -114,20 +119,55 @@ const InnerConnectionDetail = ({
   closed,
   preferredKind,
   onClose,
+  canEdit,
   onAddRule,
 }: InnerProps) => {
   const { t } = useTranslation()
-  const { current } = useProfiles()
   const { metadata, rulePayload } = data
   const targets = getConnectionRuleTargets(metadata)
-  const canAddRule = Boolean(
-    current?.uid &&
-      current.option?.rules &&
-      (targets.domain ||
-        targets.process ||
-        targets.source ||
-        targets.destination),
-  )
+  const domainName = targets.domain?.value
+  const [root, setRoot] = useState<string>()
+  useEffect(() => {
+    if (!domainName) return
+    let active = true
+    void getConnectionRootDomain(domainName)
+      .then((domain) => {
+        if (active && domain) setRoot(domain)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [domainName])
+  const choices = [
+    {
+      kind: 'domain',
+      label: t('connections.ruleDialog.domain'),
+      rule: targets.domain,
+    },
+    {
+      kind: 'destination',
+      label: t('connections.ruleDialog.destinationIp'),
+      rule: targets.destination,
+    },
+    {
+      kind: 'process',
+      label: t('connections.components.fields.process'),
+      rule: targets.process,
+    },
+    {
+      kind: 'source',
+      label: t('connections.ruleDialog.sourceIp'),
+      rule: targets.source,
+    },
+    {
+      kind: 'suffix',
+      label: root,
+      rule: root ? { type: 'DOMAIN-SUFFIX', value: root } : undefined,
+    },
+  ].filter((option) => option.rule && !/[,\r\n]/u.test(option.rule.value))
+  const [kind, setKind] = useState<string>(preferredKind)
+  const selected = choices.find((choice) => choice.kind === kind) ?? choices[0]
   const theme = useTheme()
   const chains = [...data.chains].reverse().join(' / ')
   const rule = rulePayload ? `${data.rule}(${rulePayload})` : data.rule
@@ -221,18 +261,27 @@ const InnerConnectionDetail = ({
           mt: 1,
         }}
       >
+        {choices.length > 1 && (
+          <Select
+            size="small"
+            value={selected.kind}
+            inputProps={{ 'aria-label': t('connections.ruleDialog.entry') }}
+            onChange={(e) => setKind(e.target.value)}
+            sx={{ maxWidth: 175 }}
+          >
+            {choices.map(({ kind, label }) => (
+              <MenuItem key={kind} value={kind}>
+                {label}
+              </MenuItem>
+            ))}
+          </Select>
+        )}
         <Button
           variant="outlined"
-          disabled={!canAddRule}
+          disabled={!canEdit || !selected?.rule}
           onClick={() => {
-            if (!current?.uid || !current.option?.rules) return
-            onAddRule({
-              metadata: { ...metadata },
-              profileUid: current.uid,
-              profileName: current.name || current.uid,
-              rulesUid: current.option.rules,
-              preferredKind,
-            })
+            if (selected?.rule)
+              onAddRule({ ...selected.rule, policy: data.chains.at(-1) })
           }}
         >
           {t('connections.ruleDialog.entry')}
@@ -250,13 +299,10 @@ const InnerConnectionDetail = ({
           </Button>
         )}
       </Box>
-      {!canAddRule && (
+      {(!canEdit || !selected) && (
         <Box sx={{ mt: 1, typography: 'caption' }}>
           {t(
-            targets.domain ||
-              targets.process ||
-              targets.source ||
-              targets.destination
+            selected
               ? 'connections.ruleDialog.noProfile'
               : 'connections.ruleDialog.noMetadata',
           )}

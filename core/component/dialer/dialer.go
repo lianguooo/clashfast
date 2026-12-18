@@ -137,10 +137,48 @@ func listenConfig(network, address string, rAddrPort netip.AddrPort, opt option)
 	return lc, address, nil
 }
 
+// DialPreconnect uses the same resolver, IP-family policy and socket options
+// as foreground traffic. A speculative slot may create at most one socket.
+// Pin the vetted address all the way to connect, even with hosts overrides,
+// IP4P translation or DNS answers which change between successive lookups.
+func (d Dialer) DialPreconnect(ctx context.Context, address string, allow func(netip.Addr) bool) (net.Conn, error) {
+	opt := d.Opt
+	network := "tcp"
+	if opt.network == 4 || opt.network == 6 {
+		network = fmt.Sprintf("tcp%d", opt.network)
+	}
+	ips, port, err := parseAddr(ctx, network, address, opt.resolver)
+	if err != nil {
+		return nil, err
+	}
+	var selected netip.Addr
+	var selectedPort string
+	for _, ip := range ips {
+		if !ip.IsValid() || !allow(ip) {
+			return nil, ErrorNoIpAddress
+		}
+		dst, dstPort := resolver.LookupIP4P(ip, port)
+		if !allow(dst) {
+			return nil, ErrorNoIpAddress
+		}
+		if !selected.IsValid() || (opt.prefer == 4 && !selected.Is4() && dst.Is4()) ||
+			(opt.prefer == 6 && !selected.Is6() && dst.Is6()) {
+			selected, selectedPort = dst, dstPort
+		}
+	}
+	if !selected.IsValid() {
+		return nil, ErrorNoIpAddress
+	}
+	return dialResolved(ctx, network, selected, selectedPort, opt)
+}
+
 func dialContext(ctx context.Context, network string, destination netip.Addr, port string, opt option) (net.Conn, error) {
-	var address string
 	destination, port = resolver.LookupIP4P(destination, port)
-	address = net.JoinHostPort(destination.String(), port)
+	return dialResolved(ctx, network, destination, port, opt)
+}
+
+func dialResolved(ctx context.Context, network string, destination netip.Addr, port string, opt option) (net.Conn, error) {
+	address := net.JoinHostPort(destination.String(), port)
 
 	netDialer := opt.netDialer
 	switch netDialer.(type) {

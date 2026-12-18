@@ -1,5 +1,5 @@
 // Wayline changes to Xray-core v26.11.9. Mozilla Public License 2.0.
-// Single-use, per-outbound REALITY connections. No VLESS target request,
+// Single-use, per-outbound connections. No target request,
 // credentials or application bytes are replayed between connections.
 package outbound
 
@@ -22,7 +22,7 @@ const (
 	refreshLead = 3 * time.Second
 	// 活跃空闲自动保活窗口：超过该时长无业务使用（或系统休眠跨时钟）即停止自动续期，避免后台空耗
 	keepAliveWindow = 10 * time.Minute
-	// 最近 10 分钟有真实业务成功的出口保持 20 条常备；超出部分随 2 秒热度扩缩。
+	// 最近 10 分钟被明确选择或有真实业务成功的出口保持 20 条常备；超出部分随 2 秒热度扩缩。
 	baseSpares = 20
 	heatWindow = 2 * time.Second
 	// 全部出口的在建和就绪总额，前台业务连接不计入。
@@ -117,7 +117,10 @@ func newSparePool(count uint32) *sparePool {
 // 防止将对端已关闭的半开连接交给前台请求。
 func socketUsable(c net.Conn) bool {
 	raw := c
-	if wrapped, ok := raw.(interface{ NetConn() net.Conn }); ok {
+	// TLS session tickets may be pending after a handshake. A plain TCP
+	// spare must still be silent before the client sends its first request.
+	wrapped, allowPending := raw.(interface{ NetConn() net.Conn })
+	if allowPending {
 		raw = wrapped.NetConn()
 	}
 	sc, ok := raw.(syscall.Conn)
@@ -130,7 +133,7 @@ func socketUsable(c net.Conn) bool {
 	}
 	alive := false
 	err = fd.Control(func(n uintptr) {
-		alive = socketReady(n)
+		alive = socketReady(n, allowPending)
 	})
 	return err == nil && alive
 }
@@ -343,16 +346,28 @@ func (p *sparePool) maintain(now time.Time) {
 	}
 }
 
-// fill is called only after the foreground VLESS stream is established.
+// fill is called only after the foreground stream is established.
 // Schedule asynchronously even if a full budget needs rebalancing.
 func (p *sparePool) fill(dial func(context.Context) (net.Conn, error)) {
+	p.activate(dial, true)
+}
+
+// An explicit selection primes the baseline but is not a business hit,
+// cannot inflate recent demand and cannot evict another active exit.
+func (p *sparePool) activate(dial func(context.Context) (net.Conn, error), business bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
 	if p.closed || dial == nil {
 		return
 	}
-	goal := p.target(now)
+	goal := p.retainedCap()
+	if business {
+		goal = p.target(now)
+	} else {
+		p.lastUse = now
+		goal = wvMax(goal, p.heat(now))
+	}
 	if p.idleTimer == nil {
 		p.idleTimer = time.AfterFunc(keepAliveWindow, p.checkIdle)
 	}
@@ -364,7 +379,7 @@ func (p *sparePool) fill(dial func(context.Context) (net.Conn, error)) {
 	}
 	p.lastDial = dial
 	p.goal = goal
-	p.canBorrow = p.inventory() < goal
+	p.canBorrow = business && p.inventory() < goal
 	p.enqueue()
 	p.wake()
 }
@@ -596,8 +611,8 @@ func (p *sparePool) open(generation context.Context, dial func(context.Context) 
 	}
 }
 
-// The timer only advances on actual use. Idle expiry is reversible, unlike
-// retirement on a config change. Both paths cancel queued and in-flight work.
+// The timer advances on actual use or explicit selection. Idle expiry, unlike
+// retirement on a config change, is reversible. Both paths cancel pending work.
 func (p *sparePool) checkIdle() {
 	p.mu.Lock()
 	if p.closed || p.idleTimer == nil {
@@ -683,7 +698,7 @@ type PreconnectStats struct {
 // SnapshotPreconnect reads existing pools without triggering lazy creation.
 // Each output position corresponds to the input node, including empty rows
 // for nil, unused and retired nodes. The single lock excludes budget transfers.
-func SnapshotPreconnect(nodes []*Vless) (capacity int, rows []PreconnectStats) {
+func SnapshotPreconnect(nodes []*WarmNode) (capacity int, rows []PreconnectStats) {
 	rows = make([]PreconnectStats, len(nodes))
 	spareQueue.mu.Lock()
 	defer spareQueue.mu.Unlock()

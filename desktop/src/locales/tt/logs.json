@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Newest first",
     "showAscending": "Oldest first"
+  },
+  "routes": {
+    "filter": "Трафикны сөзү",
+    "all": "Барысы",
+    "proxy": "Прокси",
+    "direct": "Туры",
+    "addRule": "Кагыйдә өстәү",
+    "addResults": "Өстәү ({{count}})",
+    "noMatch": "Туры килгән язмалар юк"
   }
 }

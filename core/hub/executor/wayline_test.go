@@ -14,6 +14,7 @@ import (
 	"github.com/metacubex/bbolt"
 	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/adapter/outbound"
+	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	C "github.com/metacubex/mihomo/constant"
 	P "github.com/metacubex/mihomo/constant/provider"
 	"github.com/metacubex/mihomo/rules/common"
@@ -131,8 +132,18 @@ func (l *browserListener) Addr() net.Addr {
 func (l *browserListener) Close() error              { close(l.stop); return nil }
 func (l *browserListener) Accept() (net.Conn, error) { <-l.stop; return nil, net.ErrClosed }
 
+type bindingProbe struct {
+	*browserFlowProxy
+	selections int
+}
+
+func (p *bindingProbe) Adapter() C.ProxyAdapter {
+	p.selections++
+	return p.Proxy.Adapter()
+}
+
 func TestWaylineBrowserLeases(t *testing.T) {
-	node := browserTestNode(t, "east", "old")
+	node := &bindingProbe{browserFlowProxy: &browserFlowProxy{Proxy: browserTestNode(t, "east", "old")}}
 	next := browserTestNode(t, "east", "new")
 	p := &browserProvider{kind: P.HTTP, nodes: []C.Proxy{node}}
 	old, oldProviders := tunnel.UpdateProxies(nil, map[string]P.ProxyProvider{"testing": p})
@@ -165,10 +176,16 @@ func TestWaylineBrowserLeases(t *testing.T) {
 	if !first.Ready || *first.Port != 39210 || !second.Ready || *second.Port != 39211 || !third.Ready || *third.Port != 39212 {
 		t.Fatal("mode separation or reserved port")
 	}
+	if node.selections != 2 {
+		t.Fatal("one selection per explicit native binding expected", node.selections)
+	}
 	started := b.leases[global]
 	started.expires = time.Now().Add(time.Second)
 	if got := b.bind(global); !got.Ready || *got.Port != 39210 || time.Until(started.expires) < time.Minute {
 		t.Fatal("lease not renewed")
+	}
+	if node.selections != 2 {
+		t.Fatal("heartbeat incorrectly renewed preconnections")
 	}
 	left, right := net.Pipe()
 	defer right.Close()
@@ -270,5 +287,63 @@ func TestWaylinePoolReadOnlySnapshot(t *testing.T) {
 	p.rev++
 	if _, ok = snapshot.poolStats(nil, providers); ok {
 		t.Fatal("stale provider accepted")
+	}
+}
+
+func TestWaylineSelectableTransports(t *testing.T) {
+	const id = "d84bfda8-4b97-4737-a00c-69460e8bbe73"
+	for _, tc := range []struct {
+		kind     string
+		extra    map[string]any
+		eligible bool
+	}{
+		{"vless", map[string]any{"uuid": id}, true},
+		{"vless", map[string]any{"uuid": id, "network": "ws", "tls": true}, true},
+		{"vmess", map[string]any{"uuid": id, "cipher": "auto", "alterId": 0}, true},
+		{"trojan", map[string]any{"password": "test"}, true},
+		{"ss", map[string]any{"cipher": "aes-128-gcm", "password": "test"}, true},
+		{"ssr", map[string]any{"cipher": "aes-128-cfb", "password": "test", "protocol": "origin", "obfs": "plain"}, true},
+		{"snell", map[string]any{"psk": "test", "version": 3}, true},
+		{"http", map[string]any{"tls": true}, true},
+		{"socks5", map[string]any{"smux": map[string]any{"enabled": false}}, true},
+		{"socks5", map[string]any{"smux": map[string]any{"enabled": true}}, false},
+		{"http", map[string]any{"wayline-warm": false}, false},
+		{"http", map[string]any{"dialer-proxy": "hop"}, false},
+		{"socks5", map[string]any{"server": "127.0.0.1"}, false},
+		{"trojan", map[string]any{"password": "test", "tfo": true}, false},
+	} {
+		cfg := map[string]any{"type": tc.kind, "name": "node", "server": "exit.example.com", "port": 443}
+		for k, v := range tc.extra {
+			cfg[k] = v
+		}
+		node, err := adapter.ParseProxy(cfg, adapter.WithProviderName("subscription"))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.kind, err)
+		}
+		g, err := outboundgroup.NewSelector(outboundgroup.GroupCommonOption{Name: "group"}, outboundgroup.SelectorOption{}, nil, []P.ProxyProvider{&browserProvider{kind: P.HTTP, nodes: []C.Proxy{node}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		group := adapter.NewProxy(g)
+		if selectedMember(group, "node") != nil {
+			t.Fatal("implicit default accepted")
+		}
+		if err = g.Set("node"); err != nil {
+			t.Fatal(err)
+		}
+		if got := selectedMember(group, "node"); (got == node) != tc.eligible {
+			t.Errorf("%s %v eligibility differs", tc.kind, tc.extra)
+		}
+		if selectedMember(group, "stale") != nil || selectedMember(node, "node") != nil {
+			t.Fatal("unselected member accepted")
+		}
+		n := outbound.PreconnectNode(node.Adapter())
+		_, rows := outbound.SnapshotPreconnect([]*outbound.WarmNode{n})
+		if (n != nil) != tc.eligible || rows[0] != (outbound.PreconnectStats{}) {
+			t.Fatalf("%s: import triggered work or invalid eligibility", tc.kind)
+		}
+		if err = node.Close(); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

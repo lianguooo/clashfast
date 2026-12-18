@@ -44,6 +44,14 @@ type HttpOption struct {
 
 // StreamConnContext implements C.ProxyAdapter
 func (h *Http) StreamConnContext(ctx context.Context, c net.Conn, metadata *C.Metadata) (net.Conn, error) {
+	c, err := h.streamTLSConn(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return h.streamConnContext(ctx, c, metadata)
+}
+
+func (h *Http) streamTLSConn(ctx context.Context, c net.Conn) (net.Conn, error) {
 	if h.tlsConfig != nil {
 		cc := tls.Client(c, h.tlsConfig)
 		err := cc.HandshakeContext(ctx)
@@ -53,6 +61,10 @@ func (h *Http) StreamConnContext(ctx context.Context, c net.Conn, metadata *C.Me
 		}
 	}
 
+	return c, nil
+}
+
+func (h *Http) streamConnContext(ctx context.Context, c net.Conn, metadata *C.Metadata) (net.Conn, error) {
 	// The proxy may send the target's first bytes right behind its response.
 	// They can end up in br, so the returned conn reads them first.
 	br := bufio.NewReader(c)

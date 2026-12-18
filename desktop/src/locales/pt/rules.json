@@ -21,6 +21,28 @@
       }
     }
   },
+  "groups": {
+    "filter": "Todas as regras",
+    "selection": "Seleção ({{count}})",
+    "cancelSelection": "Limpar seleção",
+    "selectVisible": "Selecionar regras filtradas",
+    "groupName": "Adicionar ao grupo (opcional)",
+    "groupHint": "Grupo novo ou existente",
+    "groupLabel": "Grupo de regras",
+    "deleteGroup": "Excluir grupo e manter regras",
+    "removeMembers": "Remover do grupo",
+    "keepPolicy": "Manter políticas atuais",
+    "lineHint": "Um domínio ou IP por linha",
+    "badLine": "Entrada inválida na linha {{line}}",
+    "invalidDocument": "Arquivo de regras inválido. Verifique no modo avançado.",
+    "invalidGroup": "Digite um nome de grupo válido de até 64 caracteres.",
+    "discard": "Descartar alterações não salvas?",
+    "noMatch": "Nenhuma regra correspondente",
+    "noRules": "Ainda não há regras",
+    "choosePolicy": "Escolha uma política de proxy",
+    "applySelection": "Aplicar à seleção",
+    "noTarget": "Adicione ou selecione regras primeiro"
+  },
   "modals": {
     "editor": {
       "form": {

@@ -106,9 +106,10 @@ def assemble(root,mac):
         copy(TAURI/'resources'/data,resources/data)
     core=copy(TAURI/'sidecar'/('clashfast-core-'+platform+suffix),binaries/('clashfast-core'+suffix),True)
     helpers=[copy(service_dir/(s+suffix),resources/(s+suffix),True) for s in SERVICES]
-    assert b'wayline_save' in main.read_bytes() and b'wayline_load' in main.read_bytes() and b'clashfast_pool_stats' in main.read_bytes(), 'stale desktop'
+    main_bytes=main.read_bytes()
+    assert all(token in main_bytes for token in [b'wayline_save', b'wayline_load', b'clashfast_pool_stats', b'save_rule_file', b'/wayline/preconnectV1']), 'stale desktop'
     core_bytes=core.read_bytes()
-    assert all(token in core_bytes for token in [b'/wayline/nodesV3', b'/wayline/bindV3', b'/wayline/poolV1', b'v1.19.35-clashfast.3']), 'stale core'
+    assert all(token in core_bytes for token in [b'/wayline/nodesV3', b'/wayline/bindV3', b'/wayline/poolV1', b'/wayline/preconnectV1', b'v1.19.35-clashfast.4']), 'stale core'
     if mac:
         for binary in [host,core,*helpers,main]:
             run('lipo',binary,'-verify_arch','arm64')

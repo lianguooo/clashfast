@@ -21,6 +21,28 @@
       }
     }
   },
+  "groups": {
+    "filter": "Alle Regeln",
+    "selection": "{{count}} ausgewählt",
+    "cancelSelection": "Auswahl aufheben",
+    "selectVisible": "Gefilterte Regeln auswählen",
+    "groupName": "Zur Gruppe hinzufügen (optional)",
+    "groupHint": "Neue oder vorhandene Gruppe",
+    "groupLabel": "Regelgruppe",
+    "deleteGroup": "Gruppe löschen und Regeln behalten",
+    "removeMembers": "Aus Gruppe entfernen",
+    "keepPolicy": "Strategien beibehalten",
+    "lineHint": "Eine Domain oder IP pro Zeile",
+    "badLine": "Ungültiger Eintrag in Zeile {{line}}",
+    "invalidDocument": "Ungültige Regeldatei. Prüfen Sie sie im erweiterten Modus.",
+    "invalidGroup": "Geben Sie einen gültigen Gruppennamen mit maximal 64 Zeichen ein.",
+    "discard": "Ungespeicherte Änderungen verwerfen?",
+    "noMatch": "Keine passenden Regeln",
+    "noRules": "Noch keine Regeln",
+    "choosePolicy": "Proxy-Strategie wählen",
+    "applySelection": "Auf Auswahl anwenden",
+    "noTarget": "Zuerst Regeln hinzufügen oder auswählen"
+  },
   "modals": {
     "editor": {
       "form": {

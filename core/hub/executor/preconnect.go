@@ -5,6 +5,7 @@ import (
 	"runtime"
 
 	"github.com/metacubex/mihomo/adapter/outbound"
+	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	C "github.com/metacubex/mihomo/constant"
 	P "github.com/metacubex/mihomo/constant/provider"
 	"github.com/metacubex/mihomo/tunnel"
@@ -58,8 +59,8 @@ func (s *browserSnapshot) poolStats(static map[string]C.Proxy, providers map[str
 	}
 	var labels []BrowserNode
 	var proxies []C.Proxy
-	var nodes []*outbound.Vless
-	seen := make(map[*outbound.Vless]bool)
+	var nodes []*outbound.WarmNode
+	seen := make(map[*outbound.WarmNode]bool)
 	for _, label := range s.nodes {
 		p := s.resolve(label.ID, static, providers)
 		if p == nil {
@@ -93,4 +94,29 @@ func (s *browserSnapshot) poolStats(static map[string]C.Proxy, providers map[str
 		result.Misses += row.Misses
 	}
 	return result, true
+}
+
+// PreconnectSelected is a local hint, never a selection command. Do not
+// recursively unwrap nested groups, resolve a node by its global name or
+// mark providers as touched. A stale pick is an idempotent no-op.
+func PreconnectSelected(group, name string) {
+	mux.Lock()
+	defer mux.Unlock()
+	if tunnel.Status() != tunnel.Running {
+		return
+	}
+	if selected := selectedMember(tunnel.Proxies()[group], name); selected != nil {
+		outbound.SelectPreconnect(selected.Adapter())
+	}
+}
+
+func selectedMember(group C.Proxy, name string) C.Proxy {
+	if group == nil || name == "" {
+		return nil
+	}
+	member := outboundgroup.SelectedMember(group.Adapter(), name)
+	if member == nil || outbound.PreconnectNode(member.Adapter()) == nil {
+		return nil
+	}
+	return member
 }

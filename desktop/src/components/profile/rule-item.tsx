@@ -1,137 +1,131 @@
 import {
-  DeleteForeverRounded,
+  DeleteOutlineRounded,
   UndoRounded,
   VerticalAlignBottomRounded,
   VerticalAlignTopRounded,
 } from '@mui/icons-material'
-import {
-  Box,
-  IconButton,
-  ListItem,
-  ListItemText,
-  alpha,
-  styled,
-} from '@mui/material'
+import { Box, Checkbox, IconButton, Typography } from '@mui/material'
+import { useTranslation } from 'react-i18next'
 
 interface Props {
   type: 'prepend' | 'original' | 'delete' | 'append'
   ruleRaw: string
   onDelete: () => void
-  onPrepend?: () => void
-  onAppend?: () => void
+  onMove?: () => void
+  selected: boolean
+  onSelect?: () => void
 }
 
-export const RuleItem = (props: Props) => {
-  const { type, ruleRaw, onDelete, onPrepend, onAppend } = props
+export const RuleItem = ({
+  type,
+  ruleRaw,
+  selected,
+  onSelect,
+  onDelete,
+  onMove,
+}: Props) => {
+  const { t } = useTranslation()
   const isSortable = type === 'prepend' || type === 'append'
-  const rule = ruleRaw.replace(',no-resolve', '')
-
-  const ruleType = rule.match(/^[^,]+/)?.[0] ?? ''
-  const proxyPolicy = rule.match(/[^,]+$/)?.[0] ?? ''
-  const ruleContent = rule.slice(ruleType.length + 1, -proxyPolicy.length - 1)
-
+  const parts = ruleRaw.replace(/,\s*no-resolve\s*$/u, '').split(',')
+  const ruleType = parts.shift()
+  const policy = parts.pop()
+  const condition = parts.join(',') || ruleType
+  const moveLabel = t(
+    type === 'prepend'
+      ? 'rules.modals.editor.form.actions.appendRule'
+      : 'rules.modals.editor.form.actions.prependRule',
+  )
+  const deleteLabel = t(
+    type === 'delete'
+      ? 'shared.actions.resetToDefault'
+      : 'shared.actions.delete',
+  )
   return (
-    <ListItem
-      dense
-      sx={({ palette }) => ({
-        position: 'relative',
-        background:
-          type === 'original'
-            ? palette.mode === 'dark'
-              ? alpha(palette.background.paper, 0.3)
-              : alpha(palette.grey[400], 0.3)
-            : type === 'delete'
-              ? alpha(palette.error.main, 0.3)
-              : alpha(palette.success.main, 0.3),
-        height: '100%',
-        borderRadius: '8px',
-      })}
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        bgcolor: selected ? 'action.selected' : 'action.hover',
+        borderRadius: '10px',
+        px: 0.5,
+        py: 0.65,
+        borderInlineStart: '3px solid',
+        borderColor:
+          type === 'delete'
+            ? 'error.main'
+            : type === 'prepend'
+              ? 'success.main'
+              : type === 'append'
+                ? 'primary.main'
+                : 'transparent',
+      }}
     >
-      <ListItemText
-        data-sortable-handle
-        sx={{ cursor: isSortable ? 'move' : undefined }}
-        primary={
-          <StyledPrimary
-            title={ruleContent || '-'}
-            sx={{ textDecoration: type === 'delete' ? 'line-through' : '' }}
-          >
-            {ruleContent || '-'}
-          </StyledPrimary>
-        }
-        secondary={
-          <ListItemTextChild
-            sx={{
-              width: '62%',
-              overflow: 'hidden',
-              display: 'flex',
-              justifyContent: 'space-between',
-              pt: '2px',
-            }}
-          >
-            <Box sx={{ marginTop: '2px' }}>
-              <StyledTypeBox>{ruleType}</StyledTypeBox>
-            </Box>
-            <StyledSubtitle sx={{ color: 'text.secondary' }}>
-              {proxyPolicy}
-            </StyledSubtitle>
-          </ListItemTextChild>
-        }
-        slotProps={{
-          secondary: {
-            sx: {
-              display: 'flex',
-              alignItems: 'center',
-              color: '#ccc',
-            },
-          },
-        }}
+      <Checkbox
+        size="small"
+        checked={selected}
+        onChange={onSelect}
+        disabled={!onSelect}
+        slotProps={{ input: { 'aria-label': ruleRaw } }}
+        sx={{ p: 0.75 }}
       />
-      {type === 'prepend' && (
-        <IconButton onClick={onAppend}>
-          <VerticalAlignBottomRounded />
+      <Box
+        data-sortable-handle
+        title={ruleRaw}
+        sx={{
+          minWidth: 0,
+          flexGrow: 1,
+          pr: 1,
+          cursor: isSortable ? 'move' : undefined,
+        }}
+      >
+        <Typography
+          noWrap
+          variant="body2"
+          sx={{
+            fontWeight: 600,
+            textDecoration: type === 'delete' ? 'line-through' : undefined,
+          }}
+        >
+          {condition}
+        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+          <Typography
+            variant="caption"
+            sx={{ color: 'primary.main', flexShrink: 0, fontSize: 11 }}
+          >
+            {ruleType}
+          </Typography>
+          <Typography noWrap variant="caption" sx={{ color: 'text.secondary' }}>
+            {policy}
+          </Typography>
+        </Box>
+      </Box>
+      {isSortable && (
+        <IconButton
+          size="small"
+          title={moveLabel}
+          aria-label={moveLabel}
+          onClick={onMove}
+        >
+          {type === 'prepend' ? (
+            <VerticalAlignBottomRounded fontSize="small" />
+          ) : (
+            <VerticalAlignTopRounded fontSize="small" />
+          )}
         </IconButton>
       )}
-      {type === 'append' && (
-        <IconButton onClick={onPrepend}>
-          <VerticalAlignTopRounded />
-        </IconButton>
-      )}
-      <IconButton onClick={onDelete}>
-        {type === 'delete' ? <UndoRounded /> : <DeleteForeverRounded />}
+      <IconButton
+        size="small"
+        title={deleteLabel}
+        aria-label={deleteLabel}
+        onClick={onDelete}
+      >
+        {type === 'delete' ? (
+          <UndoRounded fontSize="small" />
+        ) : (
+          <DeleteOutlineRounded fontSize="small" />
+        )}
       </IconButton>
-    </ListItem>
+    </Box>
   )
 }
-
-const StyledPrimary = styled('div')`
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`
-
-const StyledSubtitle = styled('span')`
-  font-size: 13px;
-  overflow: hidden;
-  color: text.secondary;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`
-
-const ListItemTextChild = styled('span')`
-  display: block;
-`
-
-const StyledTypeBox = styled(ListItemTextChild)(({ theme }) => ({
-  display: 'inline-block',
-  border: '1px solid #ccc',
-  borderColor: alpha(theme.palette.primary.main, 0.5),
-  color: alpha(theme.palette.primary.main, 0.8),
-  borderRadius: 4,
-  fontSize: 10,
-  padding: '0 4px',
-  lineHeight: 1.5,
-  marginRight: '8px',
-}))

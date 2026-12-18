@@ -1,10 +1,18 @@
 import {
+  PlaylistAddRounded,
   PlayCircleOutlineRounded,
   PauseCircleOutlineRounded,
   SwapVertRounded,
 } from '@mui/icons-material'
-import { Box, Button, IconButton, MenuItem } from '@mui/material'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import {
+  Box,
+  Button,
+  IconButton,
+  MenuItem,
+  ToggleButton,
+  ToggleButtonGroup,
+} from '@mui/material'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -16,14 +24,29 @@ import {
   type VirtualListHandle,
 } from '@/components/base'
 import LogItem from '@/components/log/log-item'
+import {
+  parseLogRoute,
+  uniqueLogRules,
+  type RouteFilter,
+  type LogRoute,
+} from '@/components/log/log-route'
+import { useActiveRulesEditor } from '@/components/profile/active-rules-editor'
 import { useClashLog } from '@/hooks/use-clash-log'
 import { useLogData } from '@/hooks/use-log-data'
 import { usePageSearch } from '@/hooks/use-page-search'
 import { useVisibility } from '@/hooks/use-visibility'
 
+const routes = new WeakMap<ILogItem, LogRoute | undefined>()
+function routeFor(log: ILogItem) {
+  if (!routes.has(log)) routes.set(log, parseLogRoute(log.payload))
+  return routes.get(log)
+}
+
 const LogPage = () => {
   const { t } = useTranslation()
   const pageVisible = useVisibility()
+  const editor = useActiveRulesEditor()
+  const [routeFilter, setRouteFilter] = useState<RouteFilter>('all')
   const [clashLog, setClashLog] = useClashLog()
   const enableLog = clashLog.enable
   const logState = clashLog.logFilter
@@ -37,22 +60,24 @@ const LogPage = () => {
   } = useLogData({ enabled: pageVisible })
 
   const filterLogs = useMemo(() => {
-    if (!logData || logData.length === 0) {
-      return []
+    const rows: { data: ILogItem; route?: LogRoute }[] = []
+    for (const data of logData ?? []) {
+      if (logState !== 'all' && !data.type.includes(logState)) continue
+      if (
+        searchState.text &&
+        !match([data.time, data.type, data.payload].join(' '))
+      )
+        continue
+      const route = routeFor(data)
+      if (routeFilter !== 'all' && route?.via !== routeFilter) continue
+      rows.push({ data, route })
     }
-
-    const hasSearch = searchState.text.length > 0
-    if (!hasSearch && logState === 'all') return logData
-
-    return logData.filter((data) => {
-      if (logState !== 'all' && !data.type.includes(logState)) return false
-      if (!hasSearch) return true
-
-      const searchText =
-        `${data.time || ''} ${data.type} ${data.payload}`.toLowerCase()
-      return match(searchText)
-    })
-  }, [logData, logState, match, searchState.text])
+    return rows
+  }, [logData, logState, match, routeFilter, searchState.text])
+  const targets = useMemo(() => uniqueLogRules(filterLogs), [filterLogs])
+  const scoped = Boolean(
+    searchState.text || routeFilter !== 'all' || logState !== 'all',
+  )
 
   const scrollRef = useRef({ isNearBottom: true })
   const virtuosoRef = useRef<VirtualListHandle>(null)
@@ -64,7 +89,7 @@ const LogPage = () => {
   }, [])
 
   useEffect(() => {
-    if (!isDescending && scrollRef.current.isNearBottom) {
+    if (filterLogs.length && !isDescending && scrollRef.current.isNearBottom) {
       virtuosoRef.current?.scrollToIndex(filterLogs.length - 1, {
         behavior: 'smooth',
       })
@@ -155,11 +180,37 @@ const LogPage = () => {
           pt: 1,
           mb: 0.5,
           mx: '10px',
-          height: '39px',
+          flexWrap: 'wrap',
+          rowGap: 0.75,
           display: 'flex',
           alignItems: 'center',
         }}
       >
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          color="primary"
+          value={routeFilter}
+          onChange={(_, value: RouteFilter | null) => {
+            if (value) setRouteFilter(value)
+          }}
+          aria-label={t('logs.routes.filter')}
+          sx={{
+            mr: 1,
+            '& .MuiToggleButton-root': {
+              px: 1.35,
+              height: 34,
+              whiteSpace: 'nowrap',
+              textTransform: 'none',
+            },
+          }}
+        >
+          {(['all', 'proxy', 'direct'] as const).map((route) => (
+            <ToggleButton key={route} value={route}>
+              {t(`logs.routes.${route}`)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
         <BaseStyledSelect
           value={logState}
           onChange={(e) => handleLogLevelChange(e.target.value as LogFilter)}
@@ -172,11 +223,28 @@ const LogPage = () => {
           <MenuItem value="warn">{t('shared.filters.logLevels.warn')}</MenuItem>
           <MenuItem value="err">{t('shared.filters.logLevels.error')}</MenuItem>
         </BaseStyledSelect>
-        <BaseSearchBox
-          defaultValue={searchState.text}
-          {...searchState}
-          onSearch={onSearch}
-        />
+        <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
+          <BaseSearchBox
+            defaultValue={searchState.text}
+            {...searchState}
+            onSearch={onSearch}
+          />
+        </Box>
+        {scoped && targets.length > 0 && (
+          <Button
+            size="small"
+            variant="outlined"
+            sx={{ ml: 1, whiteSpace: 'nowrap' }}
+            startIcon={<PlaylistAddRounded />}
+            title={
+              editor.canEdit ? undefined : t('connections.ruleDialog.noProfile')
+            }
+            disabled={!editor.canEdit}
+            onClick={() => editor.open(targets)}
+          >
+            {t('logs.routes.addResults', { count: targets.length })}
+          </Button>
+        )}
       </Box>
 
       {filterLogs.length > 0 ? (
@@ -184,18 +252,42 @@ const LogPage = () => {
           ref={virtuosoRef}
           count={filterLogs.length}
           estimateSize={50}
-          renderItem={(i) => (
-            <LogItem
-              value={filterLogs[isDescending ? filterLogs.length - 1 - i : i]}
-              searchState={searchState}
-            />
-          )}
+          renderItem={(i) => {
+            const { data, route } =
+              filterLogs[isDescending ? filterLogs.length - 1 - i : i]
+            const rule = route?.rule
+            return (
+              <LogItem
+                value={data}
+                searchState={searchState}
+                action={
+                  rule && (
+                    <Button
+                      size="small"
+                      startIcon={<PlaylistAddRounded />}
+                      sx={{ whiteSpace: 'nowrap' }}
+                      disabled={!editor.canEdit}
+                      title={
+                        editor.canEdit
+                          ? rule.value
+                          : t('connections.ruleDialog.noProfile')
+                      }
+                      onClick={() => editor.open([rule])}
+                    >
+                      {t('logs.routes.addRule')}
+                    </Button>
+                  )
+                }
+              />
+            )
+          }}
           onScroll={handleScroll}
           style={{ flex: 1 }}
         />
       ) : (
-        <BaseEmpty />
+        <BaseEmpty text={scoped ? t('logs.routes.noMatch') : undefined} />
       )}
+      {editor.editor}
     </BasePage>
   )
 }

@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "按时间倒序",
     "showAscending": "按时间正序"
+  },
+  "routes": {
+    "filter": "流量筛选",
+    "all": "全部",
+    "proxy": "代理",
+    "direct": "直连",
+    "addRule": "添加规则",
+    "addResults": "批量添加 ({{count}})",
+    "noMatch": "没有匹配的日志"
   }
 }

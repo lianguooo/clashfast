@@ -419,15 +419,14 @@ func NewAutoCloseProxyAdapter(adapter ProxyAdapter) ProxyAdapter {
 // RetireWarmPool cancels only speculative dials. Existing foreground streams
 // retain the original adapter until their normal shutdown.
 func (p *autoCloseProxyAdapter) RetireWarmPool() {
-	if v, ok := p.ProxyAdapter.(*Vless); ok {
-		v.retireWarmPool()
+	if n, ok := p.ProxyAdapter.(*WarmNode); ok {
+		n.retireWarmPool()
 	}
 }
 
-// PreconnectNode borrows a compatible direct VLESS exit for SnapshotPreconnect.
-// Leave the owning adapter and its finalizer intact. A caller working from
-// a temporary provider slice must keep that slice alive through the snapshot.
-func PreconnectNode(a C.ProxyAdapter) *Vless {
+// PreconnectNode returns a borrowed exit without creating a pool. Its owner
+// must stay alive through the snapshot or explicit activation.
+func PreconnectNode(a C.ProxyAdapter) *WarmNode {
 	if wrapped, ok := a.(*autoCloseProxyAdapter); ok {
 		if wrapped == nil {
 			return nil
@@ -435,9 +434,6 @@ func PreconnectNode(a C.ProxyAdapter) *Vless {
 		defer runtime.KeepAlive(wrapped)
 		a = wrapped.ProxyAdapter
 	}
-	v, ok := a.(*Vless)
-	if !ok || v == nil || v.option == nil || !v.eligibleForWarmPool() {
-		return nil
-	}
-	return v
+	node, _ := a.(*WarmNode)
+	return node
 }

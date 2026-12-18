@@ -45,6 +45,7 @@ const Item = styled(Box)(({ theme: { palette, typography } }) => ({
 
 interface Props {
   value: ILogItem
+  action?: ReactNode
   searchState?: SearchState
 }
 
@@ -78,7 +79,7 @@ const getHighlightRegex = (searchState: SearchState): RegExp | null => {
   return regex
 }
 
-const LogItem = ({ value, searchState }: Props) => {
+const LogItem = ({ value, searchState, action }: Props) => {
   const renderHighlightText = (text: string) => {
     if (!searchState?.text.trim()) return text
 
@@ -119,16 +120,19 @@ const LogItem = ({ value, searchState }: Props) => {
   }
 
   return (
-    <Item>
-      <div>
-        <span className="time">{renderHighlightText(value.time || '')}</span>
-        <span className="type" data-type={value.type.toLowerCase()}>
-          {renderHighlightText(value.type)}
-        </span>
-      </div>
-      <div>
-        <span className="data">{renderHighlightText(value.payload)}</span>
-      </div>
+    <Item sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <div>
+          <span className="time">{renderHighlightText(value.time || '')}</span>
+          <span className="type" data-type={value.type.toLowerCase()}>
+            {renderHighlightText(value.type)}
+          </span>
+        </div>
+        <div>
+          <span className="data">{renderHighlightText(value.payload)}</span>
+        </div>
+      </Box>
+      {action}
     </Item>
   )
 }

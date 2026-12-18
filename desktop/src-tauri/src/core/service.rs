@@ -368,7 +368,7 @@ pub(crate) fn trusted_service_evidence() -> Result<bool> {
 /// Stateless legacy façade over [`RUN_STATE`] retained for existing call sites.
 pub struct ServiceManager;
 
-fn service_core_path() -> Result<PathBuf> {
+pub(super) fn service_core_path() -> Result<PathBuf> {
     let executable = current_exe().context("failed to locate the current executable for service core")?;
     Ok(executable.with_file_name(clash_verge_service_ipc::core_file_name()))
 }

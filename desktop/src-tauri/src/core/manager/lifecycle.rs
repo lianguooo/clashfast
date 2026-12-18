@@ -206,6 +206,9 @@ where
     let Err(error) = start_service().await else {
         return Ok(());
     };
+    if error.is::<crate::core::runstate::IncompatibleService>() {
+        return Err(error);
+    }
     let refusal = error.downcast_ref::<crate::core::service::ServiceStartRefusal>();
     let location_refused = refusal.is_some_and(|refusal| {
         refusal.code == clash_verge_service_ipc::ServiceErrorCode::InvalidInstallLocation as u16
@@ -390,7 +393,7 @@ impl CoreManager {
             if !can_allow_sidecar_for_session(&mode, &status) {
                 anyhow::bail!("Sidecar continuation is not allowed from {mode:?} / {status:?}");
             }
-            #[cfg(target_os = "windows")]
+            // Check before persisting TUN changes. The final reservation still checks again on spawn.
             if matches!(*mode, RunningMode::NotRunning) {
                 clash_verge_service_ipc::execution::check_sidecar_available()
                     .await
@@ -692,10 +695,8 @@ impl CoreManager {
         if state.pending.is_some() || state.op_in_flight || Handle::global().is_exiting() {
             return Ok(());
         }
-        let reason = match state.health {
-            ServiceHealth::Unavailable(reason) => reason,
-            ServiceHealth::VersionMismatch => "registered service is unavailable or incompatible".to_owned(),
-            _ => return Ok(()),
+        let ServiceHealth::Unavailable(reason) = state.health else {
+            return Ok(());
         };
         if let Err(error) = clash_verge_service_ipc::execution::check_sidecar_available()
             .await
@@ -859,6 +860,8 @@ impl CoreManager {
         let state = crate::core::runstate::RUN_STATE.state();
         // Waiting cannot bring up a service nothing will start.
         if state.service_usable()
+            || state.sidecar_allowed
+            || matches!(state.health, crate::core::runstate::ServiceHealth::VersionMismatch)
             || matches!(&state.health, crate::core::runstate::ServiceHealth::Unavailable(reason)
                 if crate::core::service::is_not_auto_started(reason))
         {
@@ -1408,6 +1411,22 @@ mod tests {
         for status in &rejected_statuses {
             assert!(!can_allow_sidecar_for_session(&RunningMode::NotRunning, status));
         }
+    }
+
+    #[tokio::test]
+    async fn windows_service_mismatch_during_start_does_not_bypass_the_decision() {
+        use crate::core::runstate::{FakeEnv, RunStateStore};
+
+        let store = RunStateStore::new(FakeEnv::new().service_version_mismatch());
+        let result = super::run_service_start_with_sidecar_fallback(
+            || async { store.probe().await.map(|_| ()) },
+            || async { Ok(()) },
+            |_| async { Ok(()) },
+            |_| {},
+        )
+        .await;
+        assert!(result.is_err_and(|error| error.is::<crate::core::runstate::IncompatibleService>()));
+        assert!(store.state().service_needs_attention());
     }
 
     #[tokio::test]

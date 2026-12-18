@@ -8,8 +8,6 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/metacubex/mihomo/common/convert"
@@ -19,7 +17,6 @@ import (
 	"github.com/metacubex/mihomo/component/ech"
 	tlsC "github.com/metacubex/mihomo/component/tls"
 	C "github.com/metacubex/mihomo/constant"
-	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/transport/gun"
 	"github.com/metacubex/mihomo/transport/jls"
 	"github.com/metacubex/mihomo/transport/restls"
@@ -40,8 +37,6 @@ import (
 )
 
 type Vless struct {
-	warmOnce sync.Once
-	warm     atomic.Pointer[sparePool]
 	*Base
 	client *vless.Client
 	option *VlessOption
@@ -61,7 +56,6 @@ type Vless struct {
 }
 
 type VlessOption struct {
-	Warm bool `proxy:"-"`
 	BasicOption
 	Name              string            `proxy:"name"`
 	Server            string            `proxy:"server"`
@@ -356,88 +350,8 @@ func (v *Vless) dialContext(ctx context.Context) (c net.Conn, err error) {
 	return v.dialer.DialContext(ctx, "tcp", v.addr)
 }
 
-// Eligibility is per concrete exit, independent of how its group resolved it.
-func (v *Vless) eligibleForWarmPool() bool {
-	o := v.option
-	ip, err := netip.ParseAddr(o.Server)
-	if err != nil || ip.Zone() != "" {
-		return false
-	}
-	ip = ip.Unmap()
-	return o.Warm && o.TLS && o.Flow == vless.XRV && v.realityConfig != nil &&
-		(o.Network == "" || o.Network == "tcp") && o.DialerProxy == "" && !o.TFO &&
-		o.DialerForAPI == nil && o.Encryption == "" &&
-		waylinePublic(ip)
-}
-
-func (v *Vless) prepareReality(ctx context.Context) (net.Conn, error) {
-	raw, err := v.dialContext(ctx)
-	if err != nil {
-		return nil, err
-	}
-	ready, err := v.streamTLSConn(ctx, raw, false)
-	if err != nil {
-		_ = raw.Close()
-		return nil, err
-	}
-	return ready, nil
-}
-
-// A subscription can contain thousands of unused exits. No pool or
-// background dial is created by parsing, selecting or testing them.
-func (v *Vless) warmPool(m *C.Metadata) *sparePool {
-	if m.NetWork != C.TCP || m.Type == C.INNER || !m.SourceValid() {
-		return nil
-	}
-	v.warmOnce.Do(func() {
-		if v.eligibleForWarmPool() {
-			v.warm.Store(newSparePool(maxTotal))
-		}
-	})
-	return v.warm.Load()
-}
-
-func (v *Vless) retireWarmPool() {
-	// Suppress lazy initialization even when a stale group still holds this exit.
-	v.warmOnce.Do(func() {})
-	v.warm.Swap(nil).close()
-}
-
-func (v *Vless) dialWarm(ctx context.Context, m *C.Metadata, pool *sparePool) (C.Conn, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	ready := pool.take()
-	if ready != nil {
-		pool.hits.Add(1)
-	} else {
-		pool.misses.Add(1)
-	}
-	log.Debugln("[clashfast] preconnect hit=%t hits=%d misses=%d", ready != nil, pool.hits.Load(), pool.misses.Load())
-	if ready == nil {
-		var err error
-		ready, err = v.prepareReality(ctx)
-		if err != nil {
-			return nil, err
-		}
-	}
-	// Do not retry here. The VLESS request may already have been transmitted.
-	stream, err := v.streamConnContext(ctx, ready, m)
-	if err != nil {
-		_ = ready.Close()
-		return nil, err
-	}
-	pool.fill(v.prepareReality)
-	return NewConn(stream, v), nil
-}
-
 // DialContext implements C.ProxyAdapter
 func (v *Vless) DialContext(ctx context.Context, metadata *C.Metadata) (_ C.Conn, err error) {
-	if ctx.Err() == nil {
-		if pool := v.warmPool(metadata); pool != nil {
-			return v.dialWarm(ctx, metadata, pool)
-		}
-	}
 	c, err := v.dialContext(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("%s connect error: %s", v.addr, err.Error())
@@ -505,7 +419,6 @@ func (v *Vless) ProxyInfo() C.ProxyInfo {
 
 // Close implements C.ProxyAdapter
 func (v *Vless) Close() error {
-	v.retireWarmPool()
 	var errs []error
 	if v.gunClient != nil {
 		if err := v.gunClient.Close(); err != nil {
@@ -1014,20 +927,4 @@ func NewVless(option VlessOption) (*Vless, error) {
 	}
 
 	return v, nil
-}
-
-// Keep the dialer safe even when the core parses a file outside the GUI.
-func waylinePublic(ip netip.Addr) bool {
-	if !ip.IsGlobalUnicast() || ip.IsPrivate() {
-		return false
-	}
-	if ip.Is6() {
-		return netip.MustParsePrefix("2000::/3").Contains(ip) && !netip.MustParsePrefix("2001:db8::/32").Contains(ip)
-	}
-	for _, s := range []string{"0.0.0.0/8", "100.64.0.0/10", "192.0.2.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4"} {
-		if netip.MustParsePrefix(s).Contains(ip) {
-			return false
-		}
-	}
-	return true
 }

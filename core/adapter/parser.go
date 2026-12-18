@@ -18,7 +18,7 @@ func privateBrowserLabel(label string, mapping map[string]any) bool {
 		return false
 	}
 	label = strings.ToLower(label)
-	for _, field := range []string{"server", "username", "password", "uuid", "token", "auth", "auth-str", "private-key", "pre-shared-key"} {
+	for _, field := range []string{"server", "username", "password", "uuid", "token", "auth", "auth-str", "private-key", "pre-shared-key", "psk", "userkey"} {
 		if value, ok := mapping[field].(string); ok && value != "" {
 			value = strings.ToLower(value)
 			if label == value || (len(value) >= 4 && strings.Contains(label, value)) {
@@ -96,14 +96,6 @@ func ParseProxy(mapping map[string]any, options ...ProxyOption) (C.Proxy, error)
 		if err != nil {
 			break
 		}
-		// Keep the explicit boolean opt-out for standalone benchmark configs.
-		// Check the original flow before NewVless normalizes its suffix.
-		enabled, present := mapping["wayline-warm"]
-		_, multiplexed := mapping["smux"]
-		if options, ok := mapping["smux"].(map[string]any); ok && options["enabled"] == false {
-			multiplexed = false
-		}
-		vlessOption.Warm = (!present || enabled == true) && !multiplexed && vlessOption.Flow == "xtls-rprx-vision"
 		proxy, err = outbound.NewVless(*vlessOption)
 	case "snell":
 		snellOption := &outbound.SnellOption{BasicOption: basicOption}
@@ -283,6 +275,16 @@ func ParseProxy(mapping map[string]any, options ...ProxyOption) (C.Proxy, error)
 		}
 	}
 
+	// An explicit opt-out also applies to dynamic subscription nodes. Treat
+	// malformed mux flags conservatively and never wrap an active multiplexor.
+	enabled, present := mapping["wayline-warm"]
+	_, multiplexed := mapping["smux"]
+	if options, ok := mapping["smux"].(map[string]any); ok && options["enabled"] == false {
+		multiplexed = false
+	}
+	if (!present || enabled == true) && !multiplexed && opt.DialerForAPI == nil {
+		proxy = outbound.WithPreconnect(proxy)
+	}
 	proxy = outbound.NewAutoCloseProxyAdapter(proxy)
 	parsed := NewProxy(proxy)
 	parsed.configDigest = digest

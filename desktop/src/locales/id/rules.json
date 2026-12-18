@@ -21,6 +21,28 @@
       }
     }
   },
+  "groups": {
+    "filter": "Semua aturan",
+    "selection": "{{count}} dipilih",
+    "cancelSelection": "Batalkan pilihan",
+    "selectVisible": "Pilih hasil filter",
+    "groupName": "Tambahkan ke grup (opsional)",
+    "groupHint": "Grup baru atau yang sudah ada",
+    "groupLabel": "Grup aturan",
+    "deleteGroup": "Hapus grup dan pertahankan aturan",
+    "removeMembers": "Keluarkan dari grup",
+    "keepPolicy": "Pertahankan kebijakan saat ini",
+    "lineHint": "Satu domain atau IP per baris",
+    "badLine": "Entri tidak valid di baris {{line}}",
+    "invalidDocument": "Berkas aturan tidak valid. Periksa dalam mode lanjutan.",
+    "invalidGroup": "Masukkan nama grup yang valid, maksimal 64 karakter.",
+    "discard": "Buang perubahan yang belum disimpan?",
+    "noMatch": "Tidak ada aturan yang cocok",
+    "noRules": "Belum ada aturan",
+    "choosePolicy": "Pilih kebijakan proksi",
+    "applySelection": "Terapkan ke pilihan",
+    "noTarget": "Tambahkan atau pilih aturan dahulu"
+  },
   "modals": {
     "editor": {
       "form": {

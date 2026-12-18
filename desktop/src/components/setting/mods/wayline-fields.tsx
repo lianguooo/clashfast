@@ -47,15 +47,8 @@ export function WarmFields() {
   return (
     <Stack spacing={1.5} sx={{ py: 0.5 }}>
       {visible && <PreconnectStatsPanel />}
-      <Divider />
-      <Typography variant="subtitle2">自动按需加速，无需选择节点</Typography>
-      <Typography variant="body2">
-        兼容节点首次成功连接后，clashfast 会在最近一次使用后的 10 分钟内持续补足
-        20 条备用连接。所有节点共享 300 条额度，空闲节点会为繁忙节点让出额度。
-      </Typography>
-      <Typography variant="body2" color="text.secondary">
-        仅支持直连公网 IP 的 VLESS REALITY Vision TCP
-        节点，包括动态订阅中的节点。导入订阅、切换节点和测速不会触发预连接。备用连接只使用一次。补建、轮换或额度不足时，就绪数可能暂时低于目标。
+      <Typography variant="caption" color="text.secondary">
+        选中或使用兼容节点后，目标为每个节点 20 条。闲置 10 分钟后释放。
       </Typography>
     </Stack>
   )

@@ -326,7 +326,7 @@ func TestWaylineEqualHotExitsShareBudgetWithoutOscillation(t *testing.T) {
 }
 
 func TestWaylineSnapshotPreconnect(t *testing.T) {
-	first, second, unused, retired := &Vless{}, &Vless{}, &Vless{}, &Vless{}
+	first, second, unused, retired := &WarmNode{}, &WarmNode{}, &WarmNode{}, &WarmNode{}
 	a, b, c := newSparePool(maxTotal), newSparePool(maxTotal), newSparePool(maxTotal)
 	defer stopPools(t, a, b, c)
 	first.warm.Store(a)
@@ -350,7 +350,7 @@ func TestWaylineSnapshotPreconnect(t *testing.T) {
 		return b.dialing == 4
 	})
 	before := len(spareBudget)
-	capacity, rows := SnapshotPreconnect([]*Vless{nil, second, unused, first, retired})
+	capacity, rows := SnapshotPreconnect([]*WarmNode{nil, second, unused, first, retired})
 	if capacity != 300 || len(rows) != 5 || rows[1] != (PreconnectStats{Dialing: 4, Hits: 9, Misses: 1}) || rows[3] != (PreconnectStats{Ready: 20, Misses: 3}) {
 		t.Fatal("invalid preconnect snapshot", capacity, rows)
 	}
@@ -366,13 +366,13 @@ func TestWaylineSnapshotPreconnect(t *testing.T) {
 		t.Fatal("invalid empty snapshot")
 	}
 	first.retireWarmPool()
-	if _, retiredRows := SnapshotPreconnect([]*Vless{first}); retiredRows[0] != (PreconnectStats{}) {
+	if _, retiredRows := SnapshotPreconnect([]*WarmNode{first}); retiredRows[0] != (PreconnectStats{}) {
 		t.Fatal("retired pool still visible")
 	}
 }
 
 func TestWaylineSnapshotDuringTransfer(t *testing.T) {
-	first, second := &Vless{}, &Vless{}
+	first, second := &WarmNode{}, &WarmNode{}
 	a, b := newSparePool(maxTotal), newSparePool(maxTotal)
 	defer stopPools(t, a, b)
 	first.warm.Store(a)
@@ -392,14 +392,14 @@ func TestWaylineSnapshotDuringTransfer(t *testing.T) {
 		}
 	}()
 	for i := 0; i < 1000; i++ {
-		capacity, rows := SnapshotPreconnect([]*Vless{first, second})
+		capacity, rows := SnapshotPreconnect([]*WarmNode{first, second})
 		if rows[0].Ready+rows[0].Dialing+rows[1].Ready+rows[1].Dialing != capacity || rows[1].Dialing > 4 {
 			t.Fatal("partial transfer exposed", rows)
 		}
 	}
 	wg.Wait()
 	waitSize(t, b, 150)
-	_, rows := SnapshotPreconnect([]*Vless{first, second})
+	_, rows := SnapshotPreconnect([]*WarmNode{first, second})
 	if rows[0].Ready != 150 || rows[1].Hits != 300 {
 		t.Fatal("stale counters", rows)
 	}

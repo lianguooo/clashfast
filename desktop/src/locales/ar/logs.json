@@ -5,5 +5,14 @@
   "actions": {
     "showDescending": "Newest first",
     "showAscending": "Oldest first"
+  },
+  "routes": {
+    "filter": "تصفية حركة المرور",
+    "all": "الكل",
+    "proxy": "وكيل",
+    "direct": "مباشر",
+    "addRule": "إضافة قاعدة",
+    "addResults": "إضافة ({{count}})",
+    "noMatch": "لا توجد سجلات مطابقة"
   }
 }

@@ -49,11 +49,14 @@ pub fn classify_service_version_reply(reply: &ServiceVersionReply) -> ServiceVer
     {
         return match &reply.core {
             Some(clash_verge_service_ipc::CoreAvailability::Ready) => ServiceVersionCheck::Ready,
+            Some(clash_verge_service_ipc::CoreAvailability::DigestMismatch) => ServiceVersionCheck::NeedsReinstall(
+                "The approved core differs from the bundled core. Choose Reinstall to update it.".into(),
+            ),
             Some(clash_verge_service_ipc::CoreAvailability::Rejected { reason }) => {
                 ServiceVersionCheck::CoreUnavailable(format!("{CORE_REJECTED_PREFIX}{reason}"))
             }
             _ => ServiceVersionCheck::CoreUnavailable(
-                "the selected approved core is missing or does not match; reinstall the service to repair it".into(),
+                "the selected approved core is missing; reinstall the service to repair it".into(),
             ),
         };
     }
@@ -78,7 +81,7 @@ pub fn classify_service_version_reply(reply: &ServiceVersionReply) -> ServiceVer
         )
     };
     ServiceVersionCheck::NeedsReinstall(format!(
-        "Service helper version or protocol mismatch: {detail}. Choose Reinstall to uninstall the existing service and install the required version"
+        "Service helper version or protocol mismatch: {detail}. Choose Reinstall to update the service and core"
     ))
 }
 
@@ -133,13 +136,64 @@ mod tests {
         assert_eq!(probe_outcome(&ready_reply()), CurrentServiceProbe::Ready);
     }
 
+    fn outdated_core_reply() -> ServiceVersionReply {
+        ServiceVersionReply {
+            core: Some(clash_verge_service_ipc::CoreAvailability::DigestMismatch),
+            ..ready_reply()
+        }
+    }
+
+    #[tokio::test]
+    async fn unchanged_service_with_an_old_core_requires_an_explicit_upgrade() -> anyhow::Result<()> {
+        use crate::core::runstate::{FakeEnv, PendingAction, RunStateStore};
+
+        let store = RunStateStore::new(FakeEnv::new().with_evidence(true).replying(vec![
+            Ok(outdated_core_reply()),
+            Ok(outdated_core_reply()),
+            Ok(ready_reply()),
+        ]));
+        assert_eq!(store.observe_current_health().await, ServiceHealth::VersionMismatch);
+        assert!(store.state().service_needs_attention());
+        assert!(!store.state().service_usable());
+        assert!(store.env().privileged_actions().is_empty());
+
+        store.request_action(PendingAction::Reinstall);
+        store.perform(PendingAction::Reinstall).await?;
+        assert!(
+            store.probe().await.is_err(),
+            "installer exit alone cannot confirm the core"
+        );
+        assert!(store.state().service_needs_attention());
+        assert!(store.probe().await?.service_usable());
+        assert_eq!(store.env().privileged_actions(), [PendingAction::Reinstall]);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn cancelling_an_upgrade_keeps_the_choice_without_retrying_or_disabling_tun() -> anyhow::Result<()> {
+        use crate::core::runstate::{FakeEnv, PendingAction, RunStateStore};
+
+        let store = RunStateStore::new(
+            FakeEnv::new()
+                .with_evidence(true)
+                .always_replying(Ok(outdated_core_reply()))
+                .privileged_operations_fail("User canceled. (-128)"),
+        );
+        store.request_action(PendingAction::Reinstall);
+        assert!(store.perform(PendingAction::Reinstall).await.is_err());
+        let state = store.state();
+        assert_eq!(state.health, ServiceHealth::VersionMismatch);
+        assert!(state.pending.is_none() && state.service_needs_attention());
+        assert!(!state.sidecar_allowed && !state.tun_should_be_disabled(true));
+        store.allow_sidecar_for_session()?;
+        assert!(!store.state().service_needs_attention());
+        assert_eq!(store.env().privileged_actions(), [PendingAction::Reinstall]);
+        Ok(())
+    }
+
     #[test]
     fn compatible_service_with_missing_core_is_unavailable() {
-        for core in [
-            None,
-            Some(clash_verge_service_ipc::CoreAvailability::Missing),
-            Some(clash_verge_service_ipc::CoreAvailability::DigestMismatch),
-        ] {
+        for core in [None, Some(clash_verge_service_ipc::CoreAvailability::Missing)] {
             let reply = ServiceVersionReply { core, ..ready_reply() };
             assert!(matches!(
                 classify_service_version_reply(&reply),
