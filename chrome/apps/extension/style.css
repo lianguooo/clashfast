@@ -203,3 +203,6 @@ footer svg { margin-top: 1px; }
 @media (forced-colors: active) {
   button[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+.connect { width: 100%; margin-top: 12px; }
+.source { display: block; overflow-wrap: anywhere; margin-top: 4px; }
+.choices .more { justify-content: center; color: var(--accent); min-height: 38px; }

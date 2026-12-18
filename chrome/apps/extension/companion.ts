@@ -1,12 +1,14 @@
 import {
-  catalog,
-  entry,
-  choice,
-  mode,
-  same,
   bypassList,
-  type Choice,
-  type Catalog,
+  lease,
+  nodePage,
+  profile,
+  request,
+  type Binding,
+  type Directory,
+  type Profile,
+  type Request,
+  type View,
 } from '../../packages/wayline.ts';
 import guard from './public/guard.json';
 import { HOST } from '../../packages/contracts.ts';
@@ -39,50 +41,19 @@ const points = (s: Snapshot<chrome.proxy.ProxyConfig>, port: number) => {
   );
 };
 const protectedRtc = (s: Snapshot) => owns(s) && s.value === 'disable_non_proxied_udp';
-// Each ordinary Chrome profile owns its own storage.local. Never infer a
-// binding from an old node name or from the order of the public catalog.
-async function selected(): Promise<Choice> {
-  const saved = await chrome.storage.local.get(['waylineV1', 'waylineV2']);
-  if (saved.waylineV2 !== undefined) return choice.parse(saved.waylineV2);
-  const old = entry.safeParse(saved.waylineV1).data;
-  return { mode: 'global', entry: old ?? null, enabled: !!old, port: old?.port ?? null };
-}
-async function save(intent: Choice) {
-  const value = choice.parse(intent);
-  await chrome.storage.local.set({ waylineV2: value });
-  const saved = await selected();
-  if (JSON.stringify(saved) !== JSON.stringify(value)) throw Error('未能确认模式设置');
-  await chrome.storage.local.remove('waylineV1');
-}
-type ViewCatalog = Catalog & { issue: string };
-async function discover(): Promise<ViewCatalog> {
-  const offline: ViewCatalog = {
-    version: 2,
-    ready: false,
-    entries: [],
-    systemPort: null,
-    issue: '请启动 clashfast，检查 clashfastplugin 的本机服务',
-  };
-  try {
-    const reply = await chrome.runtime.sendNativeMessage(HOST, { op: 'entriesV2' });
-    const result = catalog.parse(reply);
-    return { ...result, issue: result.ready ? '' : '请在 clashfast 中启动代理并检查浏览器入口' };
-  } catch {
-    return offline;
-  }
-}
-function resolvePort(intent: Choice, table: Catalog): number | null {
-  if (!table.ready || !intent.enabled) return null;
-  if (intent.mode === 'system') return table.systemPort;
-  const bound = intent.entry;
-  const row = bound && table.entries.find((e) => same(e, bound));
-  if (!row) return null;
-  return intent.mode === 'smart' ? row.smartPort : row.port;
-}
-// A static block survives a cold start. Only this browser session may override
-// it, and only for requests that can actually use the SOCKS proxy.
+const key = 'clashfastplugin.profile.v3';
+const alarm = 'clashfastplugin.lease.v3';
+const conflict = '代理或 WebRTC 设置由其他扩展或管理策略控制。';
+const unavailable = '无法读取节点，请启动 clashfast 并检查本机服务。';
+const prefs = () => Promise.all([read(proxy), read(rtc)]);
 const dnr = chrome.declarativeNetRequest;
-const permit: chrome.declarativeNetRequest.Rule = {
+type Rule = chrome.declarativeNetRequest.Rule;
+
+// Dynamic blocks survive a browser restart, but only exist for a profile
+// explicitly connected by its user. The exception expires with the session.
+const blocks = guard.map((r) => ({ ...r, id: r.id + 300 })) as Rule[];
+const blockIds = blocks.map((r) => r.id);
+const permit: Rule = {
   id: 131,
   priority: 3,
   action: { type: 'allow' as chrome.declarativeNetRequest.RuleActionType },
@@ -93,177 +64,309 @@ const permit: chrome.declarativeNetRequest.Rule = {
     ) as chrome.declarativeNetRequest.ResourceType[],
   },
 };
-const closedPort = 1;
-const allowed = async () => (await dnr.getSessionRules({ ruleIds: [permit.id] })).length === 1;
-async function gate(open: boolean) {
-  await dnr.updateSessionRules({ removeRuleIds: [permit.id], addRules: open ? [permit] : [] });
-  if ((await allowed()) !== open || !(await dnr.getEnabledRulesets()).includes('guard'))
-    throw Error('无法确认浏览器拦截规则，请检查扩展权限');
+function matches(a: Rule | undefined, b: Rule) {
+  return (
+    a?.id === b.id &&
+    a.priority === b.priority &&
+    a.action.type === b.action.type &&
+    a.condition.regexFilter === b.condition.regexFilter &&
+    [...(a.condition.resourceTypes ?? [])].sort().join() ===
+      [...(b.condition.resourceTypes ?? [])].sort().join()
+  );
 }
-const prefs = () => Promise.all([read(proxy), read(rtc)]);
-const conflict = '代理或 WebRTC 设置由其他扩展或策略控制';
-async function closeGate() {
-  // Even if one protection fails, still attempt the other. Never clear proxy.
-  const lock = gate(false);
-  const protect = async () => {
+async function guarded() {
+  const active = await dnr.getDynamicRules();
+  return blocks.every((r) =>
+    matches(
+      active.find((item) => item.id === r.id),
+      r,
+    ),
+  );
+}
+const exception = async () => (await dnr.getSessionRules()).find((r) => r.id === permit.id);
+async function revoke() {
+  if (await exception()) await dnr.updateSessionRules({ removeRuleIds: [permit.id] });
+}
+async function seal() {
+  await revoke();
+  if (!(await guarded()))
+    await dnr.updateDynamicRules({ removeRuleIds: blockIds, addRules: blocks });
+  if (!(await guarded()) || (await exception())) throw Error('guard');
+}
+async function unseal() {
+  await revoke();
+  if ((await dnr.getDynamicRules()).some((r) => blockIds.includes(r.id)))
+    await dnr.updateDynamicRules({ removeRuleIds: blockIds });
+  if ((await dnr.getEnabledRulesets()).includes('guard'))
+    await dnr.updateEnabledRulesets({ disableRulesetIds: ['guard'] });
+  if (
+    (await exception()) ||
+    (await dnr.getDynamicRules()).some((r) => blockIds.includes(r.id)) ||
+    (await dnr.getEnabledRulesets()).includes('guard')
+  )
+    throw Error('guard');
+}
+
+async function load(release = false): Promise<Profile> {
+  const raw = (await chrome.storage.local.get(key))[key];
+  if (raw === undefined) return { mode: 'global', binding: null, releasing: false };
+  const result = profile.safeParse(raw);
+  if (result.success) return result.data;
+  // An invalid record never authorizes takeover. A manual stop may always
+  // clean up this extension's layers, even after a failed storage write.
+  if (release) return { mode: 'global', binding: null, releasing: true };
+  throw Error('storage');
+}
+async function save(next: Profile) {
+  const value = profile.parse(next);
+  await chrome.storage.local.set({ [key]: value });
+  if (JSON.stringify(await load()) !== JSON.stringify(value)) throw Error('storage');
+}
+const empty: Directory = { ready: false, revision: '', nodes: [] };
+async function discover(): Promise<Directory> {
+  const ids = new Set<string>();
+  const result: Directory = { ready: true, revision: '', nodes: [] };
+  try {
+    // Discard the whole list on reload or malformed/incomplete pagination.
+    for (let page = 0; page < 256; page++) {
+      const r = nodePage.parse(
+        await chrome.runtime.sendNativeMessage(HOST, { op: 'nodesV3', page }),
+      );
+      if (!r.ready || (page > 0 && (!r.nodes.length || r.revision !== result.revision)))
+        return empty;
+      result.revision = r.revision;
+      for (const n of r.nodes) {
+        if (ids.has(n.id)) return empty;
+        ids.add(n.id);
+        result.nodes.push(n);
+      }
+      if (!r.more) return result;
+    }
+  } catch {
+    /* Offline, malformed, or the native host is unavailable. */
+  }
+  return empty;
+}
+async function renew(b: Binding) {
+  try {
+    const answer = await chrome.runtime.sendNativeMessage(HOST, {
+      op: 'bindV3',
+      mode: b.mode,
+      id: b.node?.id ?? '',
+    });
+    return lease.parse(answer).port;
+  } catch {
+    return null;
+  }
+}
+
+let monitoring = false;
+let ownershipChange = 0;
+async function disconnect(state: Profile, checkRules = false) {
+  monitoring = false;
+  const expected = state.binding !== null || state.releasing;
+  const result: Profile = { mode: state.mode, binding: null, releasing: false };
+  // Record the user's stop intent before removing protection. If interrupted,
+  // the next startup will finish releasing instead of reconnecting the node.
+  if (state.binding) await save({ ...result, releasing: true });
+  const [p, r] = await prefs();
+  // ChromeSetting.clear removes only this extension's layer, including a
+  // shadowed layer from an old version. Never copy a previous effective value.
+  if (expected || owns(p)) await proxy.clear({ scope });
+  if (expected || owns(r)) await rtc.clear({ scope });
+  if ((await prefs()).some(owns)) throw Error('release');
+  if (expected || checkRules || owns(p) || owns(r)) await unseal();
+  if (expected) {
+    await chrome.alarms.clear(alarm);
+    await save(result);
+  }
+  return result;
+}
+
+async function lock() {
+  // Keep one defense even if the other API is unavailable.
+  const blocked = await seal().then(
+    () => true,
+    () => false,
+  );
+  {
     const [p, r] = await prefs();
-    const writes = await Promise.allSettled([
-      writable(p) && !points(p, closedPort) ? write(proxy, target(closedPort)) : undefined,
+    await Promise.allSettled([
+      writable(p) && !points(p, 1) ? write(proxy, target(1)) : undefined,
       writable(r) && !protectedRtc(r) ? write(rtc, 'disable_non_proxied_udp') : undefined,
     ]);
-    if (writes.some((x) => x.status === 'rejected')) throw Error('设置未写入');
-  };
-  const results = await Promise.allSettled([lock, protect()]);
-  if (results[0].status === 'rejected') throw Error('未确认公网拦截，请检查扩展权限');
+  }
   const [p, r] = await prefs();
-  return { editable: writable(p) && writable(r), safe: points(p, closedPort) && protectedRtc(r) };
+  return {
+    blocked,
+    protected: points(p, 1) && protectedRtc(r),
+    editable: writable(p) && writable(r),
+  };
 }
-async function handle(action: string, value?: unknown) {
-  const previous = await selected();
-  const intent = { ...previous };
-  const changing = ['mode', 'bind', 'release'].includes(action);
+async function confirmed(port: number) {
   const [p, r] = await prefs();
-  const live =
-    !changing &&
-    previous.enabled &&
-    previous.port !== null &&
-    points(p, previous.port) &&
-    protectedRtc(r) &&
-    (await allowed()) &&
-    (await dnr.getEnabledRulesets()).includes('guard');
-  let locked = live ? undefined : await closeGate();
-  if (action === 'release') {
-    intent.enabled = false;
-    intent.entry = null;
-    intent.port = null;
-  } else if (action === 'mode') {
-    intent.mode = mode.parse(value);
-    intent.enabled = intent.mode === 'system' || !!intent.entry;
-    intent.port = null;
-  } else if (action === 'bind') {
-    if (intent.mode === 'system') throw Error('请先选择全局代理或智能分流');
-    intent.entry = entry.parse(value);
-    intent.enabled = true;
-    intent.port = null;
-  }
-  if (action === 'watch' && !intent.enabled) return;
-  // Persist the stopped state before attempting a new binding. An invalid
-  // selection or worker restart must not restore the previous route.
-  if (changing)
-    await save({
-      ...intent,
-      entry: action === 'bind' ? null : intent.entry,
-      enabled: false,
-      port: null,
-    });
-  const table = await discover();
-  const { entries } = table;
-  const targetPort = resolvePort(intent, table);
-  const changed = targetPort !== null && intent.port !== null && intent.port !== targetPort;
-  const current = intent.entry ?? undefined;
-  const view = {
-    entries,
-    current,
-    mode: intent.mode,
-    enabled: intent.enabled,
-    systemPort: table.systemPort,
-  };
-  if (targetPort === null || changed || (locked && !locked.safe)) {
-    locked ??= await closeGate();
-    if (action === 'bind' && targetPort === null) throw Error('入口不可用，请刷新后选择');
-    if (changing && locked.safe) await save(intent);
-    const unavailable =
-      intent.mode === 'smart' &&
-      current &&
-      entries.some((e) => same(e, current) && e.smartPort === null);
-    const reason = !intent.enabled
-      ? intent.mode === 'system'
-        ? '已断开，点击连接恢复系统分流'
-        : '请选择独立入口'
-      : unavailable
-        ? '智能入口不可用，请检查 CN 网段、默认首跳和端口'
-        : changed
-          ? '入口端口已变化，请重新选择确认'
-          : '原入口不可用，等待同名同端口恢复';
-    return {
-      ...view,
-      enabled: changing && !locked.safe ? false : intent.enabled,
-      active: false,
-      blocked: true,
-      editable: locked.editable && locked.safe,
-      issue: !locked.editable
+  return (
+    points(p, port) && protectedRtc(r) && (await guarded()) && matches(await exception(), permit)
+  );
+}
+type Status = Pick<View, 'active' | 'blocked' | 'editable' | 'issue'>;
+async function protect(issue: string): Promise<Status> {
+  const result = await lock();
+  return {
+    active: false,
+    blocked: result.blocked,
+    editable: result.editable,
+    issue: !result.blocked
+      ? '无法确认公网拦截，请暂停浏览并检查扩展权限。'
+      : !result.editable
         ? conflict
-        : !locked.safe
-          ? '未确认代理或 WebRTC 限制，请检查权限'
-          : table.issue || reason,
-    };
+        : !result.protected
+          ? '浏览器保护设置未确认，请检查扩展权限。'
+          : issue,
+  };
+}
+
+async function reconcile(state: Profile, initial?: number): Promise<Status> {
+  const b = state.binding!;
+  monitoring = true;
+  const epoch = ownershipChange;
+  try {
+    const port = initial ?? (await renew(b));
+    if (!port) return await protect('连接不可用，等待原节点或系统分流恢复。');
+    if (b.port !== port || !(await confirmed(port))) {
+      const closed = await lock();
+      if (!closed.blocked || !closed.protected) throw Error('guard');
+      await write(proxy, target(port));
+      const [p, r] = await prefs();
+      if (!points(p, port) || !protectedRtc(r) || (await renew(b)) !== port) throw Error('stale');
+      if (b.port !== port) {
+        await save({ ...state, binding: { ...b, port } });
+        b.port = port;
+      }
+      const [effective, privacy] = await prefs();
+      if (
+        !points(effective, port) ||
+        !protectedRtc(privacy) ||
+        epoch !== ownershipChange ||
+        !(await guarded())
+      )
+        throw Error('ownership');
+      await dnr.updateSessionRules({ removeRuleIds: [permit.id], addRules: [permit] });
+    }
+    if (!(await confirmed(port)) || epoch !== ownershipChange) throw Error('unconfirmed');
+    return { active: true, blocked: false, editable: true, issue: '' };
+  } catch {
+    return protect('连接状态未确认，请刷新或断开后重新选择。');
   }
-  if (!live) {
-    const [before, privacy] = await prefs();
-    if (!points(before, closedPort) || !protectedRtc(privacy)) throw Error(conflict);
-    await write(proxy, target(targetPort));
-    if (resolvePort(intent, await discover()) !== targetPort) throw Error('入口状态已变化');
+}
+
+type Job = Request | { action: 'watch' | 'startup' };
+async function handle(job: Job): Promise<View | undefined> {
+  let state = await load(job.action === 'release');
+  if (state.releasing || job.action === 'release') state = await disconnect(state);
+  else if (!state.binding && (job.action === 'startup' || job.action === 'read')) {
+    // Chrome can retain this extension's proxy and WebRTC layers across an
+    // unpacked directory replacement without reporting an "update" event.
+    // No V3 binding means no takeover, even when the desktop is offline.
+    await disconnect(state, true);
   }
-  const [effective, privacy] = await prefs();
-  if (!points(effective, targetPort) || !protectedRtc(privacy)) throw Error(conflict);
-  if (changing || intent.port === null) await save({ ...intent, port: targetPort });
-  if (!live) await gate(true);
-  const [confirmed, rtcState] = await prefs();
-  if (!points(confirmed, targetPort) || !protectedRtc(rtcState) || !(await allowed()))
-    throw Error('保护状态已变化');
-  return { ...view, active: true, blocked: false, editable: true, issue: '' };
+  if (job.action === 'watch' || job.action === 'startup') {
+    if (state.binding) {
+      monitoring = true;
+      if (job.action !== 'watch') await chrome.alarms.create(alarm, { periodInMinutes: 0.5 });
+      await reconcile(state);
+    } else if (job.action === 'startup') {
+      await chrome.alarms.clear('wayline-check');
+    }
+    return;
+  }
+  if (job.action === 'mode' && job.value !== state.mode) {
+    state = { ...state, mode: job.value };
+    await save(state);
+  }
+  const directory = await discover();
+  const canSet = (await prefs()).every(writable);
+  let issue = '';
+  let port: number | undefined;
+  if (job.action === 'bind') {
+    const { id, mode } = job.value;
+    const node = directory.nodes.find((n) => n.id === id) ?? null;
+    if (!canSet) issue = conflict;
+    else if (!directory.ready) issue = unavailable;
+    else if (mode !== 'system' && !node) issue = '节点已变化，请重新选择。';
+    else {
+      const binding = { mode, node, port: null };
+      const candidate = await renew(binding);
+      if (!candidate) issue = '无法连接所选节点或系统分流，请刷新后重试。';
+      else {
+        // Only this branch can create a new binding.
+        await chrome.alarms.create(alarm, { periodInMinutes: 0.5 });
+        state = { mode, binding, releasing: false };
+        await save(state);
+        port = candidate;
+      }
+    }
+  }
+  const status = state.binding
+    ? await reconcile(state, port)
+    : { active: false, blocked: false, editable: canSet, issue: canSet ? '' : conflict };
+  return {
+    ...directory,
+    ...status,
+    version: 3,
+    mode: state.mode,
+    enabled: !!state.binding,
+    activeMode: state.binding?.mode ?? null,
+    current: state.binding?.node ?? null,
+    port: status.active ? state.binding!.port : null,
+    issue: status.issue || issue || (directory.ready ? '' : unavailable),
+  };
 }
 
 let tail: Promise<unknown> = Promise.resolve();
-function queue(action: string, value?: unknown) {
+function queue(job: Job) {
   const task = async () => {
     try {
-      return await handle(action, value);
-    } catch (e) {
-      try {
-        await closeGate();
-      } catch {
-        return { error: '无法确认拦截状态，请暂停浏览并检查扩展权限' };
-      }
-      return { error: e instanceof Error ? e.message : '设置未确认' };
+      return await handle(job);
+    } catch {
+      // An error on a passive profile must never take control of its network.
+      if (monitoring) await lock().catch(() => {});
+      return { version: 3, error: '未能确认浏览器设置，请检查扩展权限并刷新。' };
     }
   };
   const next = tail.then(task, task);
-  tail = next.catch(() => {});
+  tail = next;
   return next;
 }
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (
     sender.id !== chrome.runtime.id ||
-    !['popup.html', 'options.html'].some((p) => sender.url === chrome.runtime.getURL(p)) ||
-    !['read', 'release', 'bind', 'mode'].includes(msg?.action)
+    !['popup.html', 'options.html'].some((p) => sender.url === chrome.runtime.getURL(p))
   )
     return false;
-  void queue(msg.action, msg.value).then(respond);
+  const parsed = request.safeParse(msg);
+  if (!parsed.success) return false;
+  void queue(parsed.data).then(respond);
   return true;
 });
-const watch = () => queue('watch');
-async function start() {
-  await Promise.allSettled([
-    watch(),
-    chrome.alarms.create('wayline-check', { periodInMinutes: 0.5 }),
-    chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }),
-  ]);
+function start() {
+  void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
+  void queue({ action: 'startup' });
 }
-chrome.runtime.onInstalled.addListener(() => void start());
-chrome.runtime.onStartup.addListener(() => void start());
+chrome.runtime.onInstalled.addListener(start);
+chrome.runtime.onStartup.addListener(start);
 chrome.alarms.onAlarm.addListener((a) => {
-  if (a.name === 'wayline-check') void watch();
+  if (a.name === alarm) void queue({ action: 'watch' });
 });
-// Reconcile after external ownership changes. Ignore notifications caused by
-// our own writes to avoid reconnecting a just-disconnected profile.
 for (const setting of [proxy, rtc]) {
   setting.onChange.addListener((event) => {
-    if (event.levelOfControl !== 'controlled_by_this_extension') {
-      // Revoke the exception even if a native catalog read is still pending.
-      void gate(false)
-        .catch(() => {})
-        .finally(() => void watch());
-    }
+    if (event.levelOfControl === 'controlled_by_this_extension' || event.incognitoSpecific) return;
+    ownershipChange++;
+    // A suspended worker can wake on this very event. Consult the saved
+    // binding before waiting for the next native response in that case.
+    void (monitoring ? revoke() : load().then((s) => (s.binding ? revoke() : undefined))).catch(
+      () => {},
+    );
+    void queue({ action: 'watch' });
   });
 }

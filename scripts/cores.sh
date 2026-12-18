@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../core"
 export CGO_ENABLED=0
 side=../desktop/src-tauri/sidecar
 mkdir -p "$side" ../packaging/bin
-flags="-s -w -X github.com/metacubex/mihomo/constant.Version=v1.19.35-clashfast.1 -X github.com/metacubex/mihomo/constant.BuildTime=2026-12-18"
+flags="-s -w -X github.com/metacubex/mihomo/constant.Version=v1.19.35-clashfast.2 -X github.com/metacubex/mihomo/constant.BuildTime=2026-12-18"
 targets=darwin
 if [ "${1:-}" != --mac-only ]; then targets="darwin windows"; fi
 for target in $targets

@@ -24,11 +24,16 @@ fn register() -> Result<PathBuf> {
     #[cfg(windows)]
     let (mut command, support) = {
         use std::os::windows::process::CommandExt as _;
+        // Windows PowerShell 5.1 can classify a verbatim local path from
+        // Tauri as remote under RemoteSigned. Keep the user's policy intact.
+        let script = dir.join("clashfastplugin/install.ps1");
+        let script = dunce::simplified(&script);
+        ensure!(script.is_file(), "未找到内置插件，请安装完整的 clashfast");
         let mut command = Command::new("powershell.exe");
         command
             .creation_flags(0x08000000)
             .args(["-NoProfile", "-NonInteractive", "-File"])
-            .arg(dir.join("clashfastplugin/install.ps1"));
+            .arg(script);
         (command, dirs::data_local_dir())
     };
 

@@ -18,7 +18,6 @@ import (
 	"github.com/metacubex/mihomo/component/ca"
 	"github.com/metacubex/mihomo/component/ech"
 	C "github.com/metacubex/mihomo/constant"
-	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/ntp"
 	"github.com/metacubex/mihomo/tunnel/statistic"
@@ -581,9 +580,7 @@ func version(w http.ResponseWriter, r *http.Request) {
 // The native-messaging catalog is never installed on the public TCP controller.
 func localRouter(cfg *Config) http.Handler {
 	r := router(cfg.IsDebug, "", cfg.DohServer, cfg.Cors)
-	r.Get("/wayline/entriesV2", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		render.JSON(w, r, executor.EntriesV2())
-	})
+	r.Get("/wayline/nodesV3", browserNodes)
+	r.Post("/wayline/bindV3", browserBind)
 	return r
 }

@@ -107,7 +107,8 @@ def assemble(root,mac):
     core=copy(TAURI/'sidecar'/('wv-mihomo-'+platform+suffix),binaries/('wv-mihomo'+suffix),True)
     helpers=[copy(service_dir/(s+suffix),resources/(s+suffix),True) for s in SERVICES]
     assert b'wayline_save' in main.read_bytes() and b'wayline_load' in main.read_bytes(), 'stale desktop'
-    assert b'/wayline/entriesV2' in core.read_bytes() and b'v1.19.35-clashfast.1' in core.read_bytes(), 'stale core'
+    core_bytes=core.read_bytes()
+    assert all(token in core_bytes for token in [b'/wayline/nodesV3', b'/wayline/bindV3', b'v1.19.35-clashfast.2']), 'stale core'
     if mac:
         for binary in [host,core,*helpers,main]:
             run('lipo',binary,'-verify_arch','arm64')

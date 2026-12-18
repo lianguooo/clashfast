@@ -69,7 +69,7 @@ func TestWaylineLazyPool(t *testing.T) {
 				req := m
 				if i%2 == 0 {
 					req.Type = C.SOCKS5
-					req.InName = "wv:fixed:A"
+					req.InName = "clashfast:global"
 				}
 				pools[i] = v.warmPool(&req)
 			}(i)

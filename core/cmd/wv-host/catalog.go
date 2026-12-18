@@ -5,28 +5,37 @@ import (
 	"encoding/json"
 	"strings"
 	"unicode"
-	"unicode/utf16"
 	"unicode/utf8"
 )
 
 // Re-encode the public shape only. A mistakenly expanded engine response must
 // never disclose server addresses, authentication fields, or control tokens.
+type node struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Source string `json:"source"`
+}
+
 type catalog struct {
-	Version    int        `json:"version"`
-	Ready      bool       `json:"ready"`
-	SystemPort uint16     `json:"systemPort"`
-	Entries    []endpoint `json:"entries"`
+	Version  int    `json:"version"`
+	Ready    bool   `json:"ready"`
+	Revision string `json:"revision"`
+	More     bool   `json:"more"`
+	Nodes    []node `json:"nodes"`
 }
 
-type endpoint struct {
-	Name      string  `json:"name"`
-	Port      uint16  `json:"port"`
-	SmartPort *uint16 `json:"smartPort"`
+type boundPort struct {
+	Version int    `json:"version"`
+	Ready   bool   `json:"ready"`
+	Port    uint16 `json:"port"`
 }
 
-// Go's default unmarshal accepts duplicate keys, missing fields and arbitrary
-// case. Require exactly the case-sensitive v2 fields, including nullable ones.
+// Default Unmarshal accepts duplicate keys, missing fields and arbitrary case.
+// Callers use pointer targets when null must be distinguished from a zero value.
 func exactObject(data []byte, fields map[string]any) bool {
+	if !utf8.Valid(data) {
+		return false
+	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if start, err := decoder.Token(); err != nil || start != json.Delim('{') {
 		return false
@@ -40,40 +49,67 @@ func exactObject(data []byte, fields map[string]any) bool {
 		delete(fields, name)
 	}
 	end, err := decoder.Token()
-	return err == nil && end == json.Delim('}') && len(fields) == 0 && len(bytes.TrimSpace(data[decoder.InputOffset():])) == 0
+	return err == nil && end == json.Delim('}') && len(fields) == 0 &&
+		len(bytes.Trim(data[decoder.InputOffset():], " \r\n\t")) == 0
 }
 
-func validated(body []byte) []byte {
-	var table catalog
-	var rows []json.RawMessage
-	if !utf8.Valid(body) || !exactObject(body, map[string]any{
-		"version": &table.Version, "ready": &table.Ready, "systemPort": &table.SystemPort, "entries": &rows,
-	}) || !table.Ready || table.Version != 2 || rows == nil || len(rows) > 32 {
-		return nil
+func digest(s string) bool {
+	if len(s) != 64 {
+		return false
 	}
-	used := make(map[uint16]bool)
-	acceptPort := func(port uint16) bool {
-		if port < 1024 || port == 18643 || port == 18644 || used[port] {
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
 			return false
 		}
-		used[port] = true
-		return true
 	}
-	if !acceptPort(table.SystemPort) {
+	return true
+}
+
+func label(s string, limit int) bool {
+	// Mirror the controller's redaction of subscription URLs and userinfo.
+	return len(s) <= limit && strings.TrimSpace(s) != "" && strings.IndexFunc(s, unicode.IsControl) < 0 &&
+		!strings.Contains(s, "://") && !strings.Contains(s, "@")
+}
+
+// Only ready responses are forwarded. Missing or malformed fields, and any
+// not-ready result, are normalized to the operation's fixed offline response.
+func validatedNodes(body []byte) []byte {
+	var table catalog
+	var more *bool
+	var rows []json.RawMessage
+	if !exactObject(body, map[string]any{
+		"version": &table.Version, "ready": &table.Ready, "revision": &table.Revision,
+		"more": &more, "nodes": &rows,
+	}) || table.Version != 3 || !table.Ready || !digest(table.Revision) ||
+		more == nil || rows == nil || len(rows) > 128 || (*more && len(rows) != 128) {
 		return nil
 	}
-	table.Entries = make([]endpoint, len(rows))
+	table.More = *more
+	table.Nodes = make([]node, len(rows))
+	seen := make(map[string]bool, len(rows))
 	for i, row := range rows {
-		e := &table.Entries[i]
-		if !exactObject(row, map[string]any{"name": &e.Name, "port": &e.Port, "smartPort": &e.SmartPort}) ||
-			strings.TrimSpace(e.Name) == "" || len(utf16.Encode([]rune(e.Name))) > 96 ||
-			strings.IndexFunc(e.Name, unicode.IsControl) >= 0 || !acceptPort(e.Port) ||
-			(e.SmartPort != nil && !acceptPort(*e.SmartPort)) {
+		n := &table.Nodes[i]
+		if !exactObject(row, map[string]any{"id": &n.ID, "name": &n.Name, "source": &n.Source}) ||
+			!digest(n.ID) || seen[n.ID] || !label(n.Name, 512) || !label(n.Source, 128) {
 			return nil
 		}
+		seen[n.ID] = true
 	}
 	result, err := json.Marshal(table)
 	if err != nil || len(result) > maxCatalog {
+		return nil
+	}
+	return result
+}
+
+func validatedBinding(body []byte) []byte {
+	var b boundPort
+	if !exactObject(body, map[string]any{"version": &b.Version, "ready": &b.Ready, "port": &b.Port}) ||
+		b.Version != 3 || !b.Ready || b.Port < 1024 || b.Port == 18643 || b.Port == 18644 {
+		return nil
+	}
+	result, err := json.Marshal(b)
+	if err != nil {
 		return nil
 	}
 	return result

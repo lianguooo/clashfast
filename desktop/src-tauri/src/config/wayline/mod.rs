@@ -94,7 +94,7 @@ fn path(profile: &str) -> Result<PathBuf> {
 async fn read(profile: &str) -> Result<Policy> {
     match fs::read(path(profile)?).await {
         Ok(data) => serde_json::from_slice(&data)
-            .map(Policy::ignore_legacy_warm)
+            .map(Policy::without_legacy_bindings)
             .context("增强设置文件格式无效，请检查备份"),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(Policy::default()),
         Err(err) => Err(err).context("无法读取增强设置"),
@@ -186,40 +186,6 @@ pub(crate) async fn load() -> Result<String> {
     response(&state.profile, &state.policy, &state.catalog)
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct LiveCatalog {
-    version: u8,
-    ready: bool,
-    system_port: Option<u16>,
-    entries: Vec<Entry>,
-}
-
-impl LiveCatalog {
-    fn matches(&self, expected: &Settings) -> bool {
-        if expected.entries.is_empty() {
-            return self.version == 2 && !self.ready && self.system_port.is_none() && self.entries.is_empty();
-        }
-        self.version == 2
-            && self.ready
-            && self.system_port == Some(expected.system_port)
-            && self.entries.len() == expected.entries.len()
-            && expected.entries.iter().all(|entry| self.entries.contains(entry))
-    }
-}
-
-async fn verify(settings: &Settings) -> Result<()> {
-    let request = Handle::mihomo()
-        .load_ctx()
-        .build_request(reqwest::Method::GET, "/wayline/entriesV2")?;
-    let actual = request.send().await?.error_for_status()?.json::<LiveCatalog>().await?;
-    ensure!(
-        actual.matches(settings),
-        "浏览器入口未通过内核校验，请检查端口占用、节点与地区数据库"
-    );
-    Ok(())
-}
-
 pub(crate) async fn save(input: &str) -> Result<String> {
     ensure!(input.len() <= 2 * 1024 * 1024, "设置内容过长");
     let request: Save = serde_json::from_str(input).context("输入格式或端口范围无效")?;
@@ -248,11 +214,6 @@ pub(crate) async fn save(input: &str) -> Result<String> {
             .apply_wayline_runtime(&guard, runtime)
             .await
             .context("内核未能加载增强设置，请检查配置")?;
-        if !next.settings.entries.is_empty() || !policy.settings.entries.is_empty() {
-            verify(&next.settings)
-                .await
-                .context("浏览器入口未就绪，请检查端口占用、节点与地区数据库")?;
-        }
         ensure!(
             Config::profiles().await.data_arc().current.as_deref() == Some(profile.as_str()),
             "订阅已切换，请重新加载"
@@ -268,7 +229,7 @@ pub(crate) async fn save(input: &str) -> Result<String> {
     if let Err(error) = outcome {
         let restored = manager.apply_wayline_runtime(&guard, (**original).clone()).await;
         Handle::refresh_clash();
-        if restored.is_err() || (!policy.settings.entries.is_empty() && verify(&policy.settings).await.is_err()) {
+        if restored.is_err() {
             bail!("{error}。回滚未获确认，请检查内核运行状态");
         }
         bail!("{error}。已重新加载原配置");

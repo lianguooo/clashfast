@@ -1,8 +1,8 @@
 <script setup lang="ts">
 const modes = [
-  { id: 'global', name: '全局代理', detail: '公网请求固定使用所选入口。' },
-  { id: 'smart', name: '智能分流', detail: '保留直连和拒绝规则，国内地址优先直连。' },
-  { id: 'system', name: '跟随系统', detail: '使用 clashfast 的系统分流入口。' },
+  { id: 'global', name: '全局代理', detail: '点选节点后，公网请求固定走该节点。' },
+  { id: 'smart', name: '智能分流', detail: '点选节点后按规则分流，其他请求走该节点。' },
+  { id: 'system', name: '跟随系统', detail: '点下方按钮后，按 clashfast 的系统规则分流。' },
 ] as const;
 defineProps<{ value: string; disabled: boolean }>();
 defineEmits<{ select: [mode: (typeof modes)[number]['id']] }>();

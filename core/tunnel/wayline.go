@@ -3,22 +3,13 @@ package tunnel
 import (
 	"context"
 	"errors"
+	"net"
 	"net/netip"
-	"strings"
 
 	"github.com/metacubex/mihomo/component/resolver"
 	C "github.com/metacubex/mihomo/constant"
+	icontext "github.com/metacubex/mihomo/context"
 )
-
-// WaylineSmartRegion is replaced with each complete config. Old filters never
-// decide a destination in the next subscription.
-var waylineRegion C.Rule
-
-func SetWaylineRegion(region C.Rule) {
-	configMux.Lock()
-	waylineRegion = region
-	configMux.Unlock()
-}
 
 func allInRegion(ips []netip.Addr, region C.Rule) bool {
 	if len(ips) == 0 || region == nil {
@@ -62,38 +53,46 @@ func waylineDecision(m *C.Metadata, policy []C.Rule, region C.Rule, lookup func(
 		var err error
 		ips, err = lookup(ctx, m.Host)
 		if err != nil {
-			return m.SpecialProxy, nil
+			return "", nil
 		}
 	}
 	if allInRegion(ips, region) {
 		// Pin the approved answer for direct dialing to avoid a second DNS lookup.
 		m.DstIP = ips[0].Unmap()
+		m.Host = "" // Metadata.RemoteAddress prefers Host over DstIP.
 		return "DIRECT", region
 	}
-	return m.SpecialProxy, nil
+	return "", nil
 }
 
-func waylineRoute(m *C.Metadata) (C.Proxy, C.Rule, error) {
-	configMux.RLock()
-	fixed := proxies[m.SpecialProxy]
-	policy, region, exits := rules, waylineRegion, proxies
-	configMux.RUnlock()
-	if fixed == nil || fixed.Type() < C.Shadowsocks || fixed.Name() != m.SpecialProxy {
-		return nil, nil, errors.New("Wayline browser exit unavailable")
+// HandleBrowserTCP follows the same sniff, dial, statistics and relay path as
+// other TCP requests. An immutable binding resolves to an adapter, never a
+// name in the static map. A nil classifier means fixed global routing.
+func HandleBrowserTCP(conn net.Conn, m *C.Metadata, lookup func() (C.Proxy, C.Rule)) {
+	handleTCPWithRoute(icontext.NewConnContext(conn, m), func(metadata *C.Metadata) (C.Proxy, C.Rule, error) {
+		fixed, region := lookup()
+		return browserRoute(metadata, fixed, region)
+	})
+}
+
+func browserRoute(m *C.Metadata, fixed C.Proxy, region C.Rule) (C.Proxy, C.Rule, error) {
+	if fixed == nil || fixed.Type() < C.Shadowsocks {
+		return nil, nil, errors.New("clashfast browser exit unavailable")
 	}
-	if m.InName == "wv:fixed:"+m.SpecialProxy {
+	if region == nil {
+		m.SpecialProxy = fixed.Name() // report the actual route even in system Direct mode
 		return fixed, nil, nil
 	}
-	if m.InName != "wv:smart:"+m.SpecialProxy || region == nil {
-		return nil, nil, errors.New("Wayline smart binding unavailable")
-	}
+	configMux.RLock()
+	policy, exits := rules, proxies
+	configMux.RUnlock()
 	target, rule := waylineDecision(m, policy, region, resolver.LookupIP)
+	if target == "" {
+		m.SpecialProxy = fixed.Name()
+		return fixed, nil, nil
+	}
 	if exits[target] == nil {
-		return nil, nil, errors.New("Wayline smart decision unavailable")
+		return nil, nil, errors.New("clashfast smart decision unavailable")
 	}
 	return exits[target], rule, nil
-}
-
-func isWaylineRoute(name string) bool {
-	return strings.HasPrefix(name, "wv:fixed:") || strings.HasPrefix(name, "wv:smart:")
 }

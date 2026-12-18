@@ -7,17 +7,24 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 )
 
 const (
 	origin     = "chrome-extension://anggigndgpchkpchkjolgfpeneenhnlf/"
-	maxCatalog = 32 << 10
-	offline    = `{"version":2,"ready":false,"systemPort":null,"entries":[]}`
+	maxRequest = 512
+	// 128 rows at 640 UTF-8 bytes per label pair, even if each byte is escaped.
+	maxCatalog   = 512 << 10
+	maxBinding   = 1024
+	offlineNodes = `{"version":3,"ready":false,"revision":"","more":false,"nodes":[]}`
+	offlineBind  = `{"version":3,"ready":false,"port":null}`
 )
 
 func main() {
@@ -32,28 +39,87 @@ func main() {
 	}
 }
 
-func validRequest(in io.Reader) bool {
+type binding struct {
+	Mode string `json:"mode"`
+	ID   string `json:"id"`
+}
+
+type request struct {
+	page int32
+	bind *binding
+}
+
+func readRequest(in io.Reader) (request, bool) {
 	var length uint32
-	if binary.Read(in, binary.LittleEndian, &length) != nil || length == 0 || length > 128 {
-		return false
+	if binary.Read(in, binary.LittleEndian, &length) != nil || length == 0 || length > maxRequest {
+		return request{}, false
 	}
 	body := make([]byte, length)
 	if _, err := io.ReadFull(in, body); err != nil {
-		return false
+		return request{}, false
 	}
-	var compact bytes.Buffer
-	return json.Compact(&compact, body) == nil && compact.String() == `{"op":"entriesV2"}`
+	var op string
+	var page *int32
+	if exactObject(body, map[string]any{"op": &op, "page": &page}) {
+		if op == "nodesV3" && page != nil && *page >= 0 {
+			return request{page: *page}, true
+		}
+		return request{}, false
+	}
+	var mode string
+	var id *string
+	if !exactObject(body, map[string]any{"op": &op, "mode": &mode, "id": &id}) ||
+		op != "bindV3" || id == nil {
+		return request{}, false
+	}
+	switch mode {
+	case "global", "smart":
+		if !digest(*id) {
+			return request{}, false
+		}
+	case "system":
+		if *id != "" {
+			return request{}, false
+		}
+	default:
+		return request{}, false
+	}
+	return request{bind: &binding{Mode: mode, ID: *id}}, true
+}
+
+func (r request) controllerRequest(ctx context.Context) (*http.Request, error) {
+	if r.bind == nil {
+		return http.NewRequestWithContext(ctx, http.MethodGet,
+			"http://localhost/wayline/nodesV3?page="+strconv.FormatInt(int64(r.page), 10), nil)
+	}
+	// Never forward the browser's raw message or any extra keys.
+	body, err := json.Marshal(r.bind)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://localhost/wayline/bindV3", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	return req, nil
 }
 
 type connector func(context.Context, bool) (net.Conn, error)
 
 func serve(in io.Reader, out io.Writer, dial connector) error {
-	reply := []byte(offline)
-	if validRequest(in) {
-		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
-		defer cancel()
-		if body := discover(ctx, dial); body != nil {
-			reply = body
+	message, ok := readRequest(in)
+	if !ok {
+		return errors.New("invalid native message")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	reply := discover(ctx, dial, message)
+	if reply == nil {
+		if message.bind == nil {
+			reply = []byte(offlineNodes)
+		} else {
+			reply = []byte(offlineBind)
 		}
 	}
 	if err := binary.Write(out, binary.LittleEndian, uint32(len(reply))); err != nil {
@@ -65,7 +131,7 @@ func serve(in io.Reader, out io.Writer, dial connector) error {
 
 // A missing IPC endpoint is normal. If both exist during an engine switch,
 // or either fails authentication, wait until ownership is unambiguous.
-func discover(ctx context.Context, dial connector) []byte {
+func discover(ctx context.Context, dial connector, message request) []byte {
 	var active net.Conn
 	for _, service := range []bool{false, true} {
 		conn, err := dial(ctx, service)
@@ -95,7 +161,7 @@ func discover(ctx context.Context, dial connector) []byte {
 		DisableCompression: true, DisableKeepAlives: true, MaxResponseHeaderBytes: 8192,
 	}
 	defer transport.CloseIdleConnections()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://localhost/wayline/entriesV2", nil)
+	req, err := message.controllerRequest(ctx)
 	if err != nil {
 		return nil
 	}
@@ -104,12 +170,20 @@ func discover(ctx context.Context, dial connector) []byte {
 		return nil
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK || response.ContentLength > maxCatalog {
+	limit := int64(maxCatalog)
+	if message.bind != nil {
+		limit = maxBinding
+	}
+	media, _, err := mime.ParseMediaType(response.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" || response.StatusCode != http.StatusOK || response.ContentLength > limit {
 		return nil
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxCatalog+1))
-	if err != nil || len(body) > maxCatalog {
+	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if err != nil || int64(len(body)) > limit {
 		return nil
 	}
-	return validated(body)
+	if message.bind != nil {
+		return validatedBinding(body)
+	}
+	return validatedNodes(body)
 }

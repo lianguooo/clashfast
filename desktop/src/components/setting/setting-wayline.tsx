@@ -28,25 +28,16 @@ import {
   type FieldIssue,
   toSettings,
   validateDraft,
-  type WaylineTab,
 } from './mods/wayline-draft'
-import {
-  AppFields,
-  BrowserFields,
-  BrowserSetup,
-  WarmFields,
-} from './mods/wayline-fields'
+import { AppFields, BrowserSetup, WarmFields } from './mods/wayline-fields'
 
 const sections = [
-  { id: 'warm', label: '自动预连接', Icon: BoltRounded, Fields: WarmFields },
-  {
-    id: 'entries',
-    label: 'clashfastplugin',
-    Icon: LanguageRounded,
-    Fields: BrowserFields,
-  },
-  { id: 'apps', label: '应用分流', Icon: AppsRounded, Fields: AppFields },
+  { id: 'warm', label: '自动预连接', Icon: BoltRounded },
+  { id: 'plugin', label: 'clashfastplugin', Icon: LanguageRounded },
+  { id: 'apps', label: '应用分流', Icon: AppsRounded },
 ] as const
+
+type WaylineTab = (typeof sections)[number]['id']
 
 export function SettingWayline() {
   const [active, setActive] = useState<WaylineTab>()
@@ -104,9 +95,9 @@ function WaylineDialog({
   const [failure, setFailure] = useState('')
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
-  const automatic = tab === 'warm'
+  const editingApps = tab === 'apps'
   const { loading, error, refresh } = useRequest(loadWayline, {
-    ready: !automatic && !editor,
+    ready: editingApps && !editor,
     onSuccess: (source) =>
       setEditor({ source, draft: editSettings(source.settings) }),
   })
@@ -133,12 +124,11 @@ function WaylineDialog({
   }, [issue])
 
   const save = useLockFn(async () => {
-    if (!dirty || !editor || changedProfile) return
+    if (!editingApps || !dirty || !editor || changedProfile) return
     const { source, draft } = editor
     const invalid = validateDraft(draft, source, getSystem() === 'windows')
     if (invalid) {
       setIssue(invalid)
-      setTab(invalid.tab)
       return
     }
     setSaving(true)
@@ -168,7 +158,6 @@ function WaylineDialog({
     }
   })
 
-  const Fields = sections.find((section) => section.id === tab)!.Fields
   return (
     <>
       <Dialog
@@ -181,7 +170,7 @@ function WaylineDialog({
         <DialogTitle id="wayline-title" sx={{ pb: 0 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'baseline' }}>
             <span>clashfast</span>
-            {!changedProfile && current?.name && (
+            {editingApps && !changedProfile && current?.name && (
               <Typography
                 noWrap
                 variant="body2"
@@ -204,15 +193,16 @@ function WaylineDialog({
               key={id}
               value={id}
               label={label}
+              disabled={saving}
               sx={{ textTransform: 'none', minWidth: 0, px: 0.5 }}
             />
           ))}
         </Tabs>
         <DialogContent dividers sx={{ minHeight: 182 }}>
-          {automatic && <WarmFields />}
-          {tab === 'entries' && <BrowserSetup />}
-          {!automatic && loading && <LinearProgress aria-label="读取配置" />}
-          {!automatic && !loading && !!error && (
+          {tab === 'warm' && <WarmFields />}
+          {tab === 'plugin' && <BrowserSetup />}
+          {editingApps && loading && <LinearProgress aria-label="读取配置" />}
+          {editingApps && !loading && !!error && (
             <Alert
               severity="error"
               action={
@@ -224,18 +214,18 @@ function WaylineDialog({
               {String(error)}
             </Alert>
           )}
-          {changedProfile && (
+          {editingApps && changedProfile && (
             <Alert severity="warning">
               当前配置已切换。请关闭并重新打开 clashfast 设置。
             </Alert>
           )}
-          {!automatic && editor && !changedProfile && (
+          {editingApps && editor && !changedProfile && (
             <Box inert={saving} sx={{ pt: 0.5 }}>
-              <Fields {...editor} change={change} issue={issue} />
+              <AppFields {...editor} change={change} issue={issue} />
             </Box>
           )}
         </DialogContent>
-        {!automatic && !changedProfile && failure && (
+        {editingApps && !changedProfile && failure && (
           <Alert
             severity="error"
             sx={{ maxHeight: 100, overflow: 'auto', overflowWrap: 'anywhere' }}
@@ -243,19 +233,16 @@ function WaylineDialog({
             {failure}
           </Alert>
         )}
-        {!automatic && !changedProfile && saved && (
+        {editingApps && !changedProfile && saved && (
           <Alert severity="success">
-            配置已保存。
-            {editor?.draft.entries.length
-              ? '请在 clashfastplugin 核对入口状态。'
-              : '新规则仅适用于新连接。'}
+            应用分流已保存，新规则仅适用于新连接。
           </Alert>
         )}
         <DialogActions>
           <Button onClick={requestClose} disabled={saving}>
-            {dirty ? '取消' : '关闭'}
+            {dirty && editingApps ? '取消' : '关闭'}
           </Button>
-          {!automatic && (
+          {editingApps && (
             <Button
               variant="contained"
               loading={saving}
@@ -272,7 +259,9 @@ function WaylineDialog({
         onClose={() => setDiscard(false)}
         aria-labelledby="wayline-discard"
       >
-        <DialogTitle id="wayline-discard">放弃未保存的修改？</DialogTitle>
+        <DialogTitle id="wayline-discard">
+          放弃未保存的应用分流修改？
+        </DialogTitle>
         <DialogActions>
           <Button onClick={() => setDiscard(false)}>继续编辑</Button>
           <Button color="error" onClick={close}>

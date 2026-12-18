@@ -27,7 +27,7 @@ import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import getSystem from '@/utils/get-system'
 
-import { type Draft, type FieldIssue, suggestPort } from './wayline-draft'
+import type { Draft, FieldIssue } from './wayline-draft'
 
 interface FieldsProps {
   source: WaylineSnapshot
@@ -53,36 +53,6 @@ export function WarmFields() {
         节点。导入订阅、切换节点和测速不会触发预连接。备用连接只使用一次，空闲后自动回收。
       </Typography>
     </Stack>
-  )
-}
-
-function Port({
-  id,
-  label,
-  value,
-  issue,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: number | null
-  issue?: FieldIssue
-  onChange: (value: number | null) => void
-}) {
-  return (
-    <TextField
-      size="small"
-      id={id}
-      value={value || ''}
-      label={label}
-      slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 5 } }}
-      sx={{ minWidth: 0 }}
-      onChange={(event) => {
-        const raw = event.target.value
-        if (/^\d*$/.test(raw)) onChange(raw ? Number(raw) : null)
-      }}
-      {...fieldError(issue, id)}
-    />
   )
 }
 
@@ -141,150 +111,62 @@ export function BrowserSetup() {
     }
   })
   return (
-    <Stack spacing={1.25} sx={{ mb: 2, alignItems: 'flex-start' }}>
-      <Button
-        variant="outlined"
-        startIcon={<FolderOpenRounded />}
-        loading={opening}
-        onClick={openDirectory}
-      >
-        打开扩展目录
-      </Button>
-      <Typography variant="body2" color="text.secondary">
-        clashfast 已内置 clashfastplugin
-        所需的服务。首次使用时，点击上方按钮，然后在 Chrome 打开{' '}
-        <code>chrome://extensions</code>
-        ，开启“开发者模式”，点击“加载已解压的扩展程序”，选择刚打开的目录。
-      </Typography>
-      <Divider flexItem />
-    </Stack>
-  )
-}
-
-export function BrowserFields({ source, draft, change, issue }: FieldsProps) {
-  const { entries } = draft
-  const edit = (index: number, patch: Partial<Draft['entries'][number]>) =>
-    change({
-      entries: entries.map((entry, i) =>
-        i === index ? { ...entry, ...patch } : entry,
-      ),
-    })
-  const available = source.nodes.filter(
-    (name) => !entries.some((entry) => entry.name === name),
-  )
-  const add = () =>
-    change({
-      entries: [
-        ...entries,
-        {
-          key: nanoid(),
-          name: '',
-          port: suggestPort(draft),
-          smartPort: null,
-        },
-      ],
-    })
-  return (
-    <Stack spacing={2}>
-      <Typography variant="body2" color="text.secondary">
-        在每个 Chrome
-        个人资料中分别选择出口。固定端口使用指定节点，填写智能端口可启用智能分流。
-      </Typography>
-      {entries.length > 0 && (
+    <Stack spacing={2} sx={{ py: 0.5 }}>
+      <Box>
         <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={1.5}
-          sx={{ alignItems: { sm: 'center' } }}
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: 'center', justifyContent: 'space-between' }}
         >
-          <Port
-            id="system-port"
-            label="跟随系统端口"
-            value={draft.systemPort}
-            onChange={(value) => change({ systemPort: value ?? 0 })}
-            issue={issue}
-          />
-          <Typography variant="caption" color="text.secondary">
-            仅监听 127.0.0.1。保存后请在扩展中确认入口可用。
-          </Typography>
+          <Typography variant="subtitle2">安装 clashfastplugin</Typography>
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={<FolderOpenRounded />}
+            loading={opening}
+            onClick={openDirectory}
+            sx={{ flexShrink: 0 }}
+          >
+            打开扩展目录
+          </Button>
         </Stack>
-      )}
-      {entries.length === 0 && source.nodes.length > 0 && (
-        <Alert severity="info">
-          还没有入口。添加第一个出口节点后即可配置跟随系统的端口。
-        </Alert>
-      )}
-      {!source.nodes.length && (
-        <Alert severity="info">请先在当前配置中添加具体的代理节点。</Alert>
-      )}
-      {entries.map(({ key, name, port, smartPort }, index) => (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          在 Chrome 打开{' '}
+          <Box
+            component="code"
+            sx={{ userSelect: 'text', color: 'text.primary' }}
+          >
+            chrome://extensions
+          </Box>
+          ，开启“开发者模式”，点击“加载已解压的扩展程序”，选择刚打开的目录。
+        </Typography>
+      </Box>
+      <Divider />
+      <Box>
+        <Typography variant="subtitle2" sx={{ mb: 1 }}>
+          在 Chrome 中选择节点
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          插件自动列出当前配置中的全部代理节点，包括静态节点和动态订阅节点。安装、查看列表和切换模式时，插件默认不接管浏览器。
+        </Typography>
         <Box
-          key={key}
+          component="ul"
           sx={{
-            display: 'grid',
-            alignItems: 'start',
-            gap: 1.25,
-            gridTemplateColumns: {
-              xs: '1fr 1fr auto',
-              sm: 'minmax(0, 1fr) 108px 128px auto',
-            },
+            m: 0,
+            mt: 1,
+            pl: 2.5,
+            typography: 'body2',
+            '& li + li': { mt: 0.75 },
           }}
         >
-          <Box sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
-            <Destination
-              id={key}
-              label={`出口节点 ${index + 1}`}
-              value={name}
-              issue={issue}
-              options={name ? [name, ...available] : available}
-              onChange={(next) => edit(index, { name: next })}
-            />
-          </Box>
-          <Port
-            id={key + '-fixed'}
-            label="固定端口"
-            value={port}
-            issue={issue}
-            onChange={(value) => edit(index, { port: value ?? 0 })}
-          />
-          <Port
-            id={key + '-smart'}
-            label="智能端口（选填）"
-            value={smartPort}
-            issue={issue}
-            onChange={(next) => edit(index, { smartPort: next })}
-          />
-          <IconButton
-            aria-label={`删除入口 ${index + 1}`}
-            title="删除入口"
-            onClick={() =>
-              change({
-                entries: entries.filter((item) => item.key !== key),
-                ...(entries.length === 1
-                  ? { systemPort: source.settings.systemPort }
-                  : {}),
-              })
-            }
-          >
-            <DeleteOutlineRounded fontSize="small" />
-          </IconButton>
+          <li>
+            选择“全局代理”或“智能分流”，点击节点后才接管当前 Chrome 个人资料。
+          </li>
+          <li>选择“跟随系统”后，点击连接才会生效。</li>
+          <li>
+            点击断开，恢复原有的代理和 WebRTC 设置。其他个人资料不受影响。
+          </li>
         </Box>
-      ))}
-      <Box>
-        <Button
-          variant="outlined"
-          startIcon={<AddRounded />}
-          disabled={
-            entries.length >= 32 ||
-            !available.length ||
-            entries.some((entry) => !entry.name)
-          }
-          onClick={add}
-        >
-          添加入口
-        </Button>
-        <Typography variant="caption" color="text.secondary" sx={{ ml: 1.5 }}>
-          {entries.length} / 32
-        </Typography>
       </Box>
     </Stack>
   )

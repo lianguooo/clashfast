@@ -33,9 +33,17 @@ type internalProxyState struct {
 
 type Proxy struct {
 	C.ProxyAdapter
-	alive   atomic.Bool
-	history *queue.Queue[C.DelayHistory]
-	extra   xsync.Map[string, *internalProxyState]
+	configDigest         [32]byte
+	hideName, hideSource bool
+	alive                atomic.Bool
+	history              *queue.Queue[C.DelayHistory]
+	extra                xsync.Map[string, *internalProxyState]
+}
+
+// BrowserIdentity is for the private catalog only. Neither the unsalted
+// configuration digest nor credentials are exposed in Proxy.MarshalJSON.
+func (p *Proxy) BrowserIdentity() (digest [32]byte, hideName, hideSource bool) {
+	return p.configDigest, p.hideName, p.hideSource
 }
 
 // Adapter implements C.Proxy

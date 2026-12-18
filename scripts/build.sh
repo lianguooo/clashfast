@@ -16,7 +16,12 @@ set_remap_flags() {
   # The bundled C TLS library embeds __FILE__ strings separately from Rust.
   case "${CARGO_HOME:-"$HOME/.cargo"}" in
     *" "*) ;;
-    *) export CFLAGS_aarch64_apple_darwin="${CFLAGS_aarch64_apple_darwin:-} -ffile-prefix-map=${CARGO_HOME:-"$HOME/.cargo"}=/cargo" ;;
+    *)
+      prefix_map="-ffile-prefix-map=${CARGO_HOME:-"$HOME/.cargo"}=/cargo"
+      export CFLAGS_aarch64_apple_darwin="${CFLAGS_aarch64_apple_darwin:-} $prefix_map"
+      # cargo-xwin supplies its own CFLAGS. clang-cl also reads CL.
+      export CL="${CL:-} /clang:$prefix_map"
+      ;;
   esac
   export CARGO_ENCODED_RUSTFLAGS="$flags${sep}--remap-path-prefix=$HOME=/builder"
 }
@@ -46,7 +51,7 @@ python3 -B scripts/resources.py $scope
 )
 (
   cd core
-  go test -mod=readonly -race -tags with_gvisor -run '^TestWayline' -count=1 \
+  go test -mod=readonly -race -tags with_gvisor -run '^Test(Wayline|Browser)' -count=1 \
     ./adapter/outbound ./tunnel ./hub/executor ./hub/route ./rules ./listener
   go test -mod=readonly -race ./cmd/wv-host
 )
@@ -57,8 +62,8 @@ sh scripts/cores.sh $scope
   set -- --locked --release --features standalone,client --bin wv-service --bin wv-service-install --bin wv-service-uninstall
   cargo build "$@"
   [ "$scope" != --mac-only ] || exit 0
-  unset CARGO_ENCODED_RUSTFLAGS
-  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS='-C target-feature=+crt-static' cargo xwin build --target "$target" "$@"
+  export CARGO_ENCODED_RUSTFLAGS="$CARGO_ENCODED_RUSTFLAGS${sep}-C${sep}target-feature=+crt-static"
+  cargo xwin build --target "$target" "$@"
 )
 (
   cd desktop

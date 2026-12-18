@@ -1,18 +1,46 @@
 package adapter
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/metacubex/mihomo/adapter/outbound"
 	"github.com/metacubex/mihomo/common/structure"
 	C "github.com/metacubex/mihomo/constant"
 )
 
+// Some generated subscriptions use a server or a credential as a label.
+// Flag these while parsing rather than retaining secrets for later comparison.
+func privateBrowserLabel(label string, mapping map[string]any) bool {
+	if label == "" {
+		return false
+	}
+	label = strings.ToLower(label)
+	for _, field := range []string{"server", "username", "password", "uuid", "token", "auth", "auth-str", "private-key", "pre-shared-key"} {
+		if value, ok := mapping[field].(string); ok && value != "" {
+			value = strings.ToLower(value)
+			if label == value || (len(value) >= 4 && strings.Contains(label, value)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func ParseProxy(mapping map[string]any, options ...ProxyOption) (C.Proxy, error) {
 	decoder := structure.NewDecoder(structure.Option{TagName: "proxy", WeaklyTypedInput: true, KeyReplacer: structure.DefaultKeyReplacer})
 	proxyType, existType := mapping["type"].(string)
 	if !existType {
 		return nil, fmt.Errorf("missing type")
+	}
+
+	// Capture the original options before an adapter can normalize or mutate
+	// them. JSON gives stable ordering for YAML string-keyed mappings.
+	var digest [32]byte
+	if encoded, err := json.Marshal(mapping); err == nil {
+		digest = sha256.Sum256(encoded)
 	}
 
 	opt := applyProxyOptions(options...)
@@ -256,7 +284,11 @@ func ParseProxy(mapping map[string]any, options ...ProxyOption) (C.Proxy, error)
 	}
 
 	proxy = outbound.NewAutoCloseProxyAdapter(proxy)
-	return NewProxy(proxy), nil
+	parsed := NewProxy(proxy)
+	parsed.configDigest = digest
+	parsed.hideName = privateBrowserLabel(parsed.Name(), mapping)
+	parsed.hideSource = privateBrowserLabel(opt.ProviderName, mapping)
+	return parsed, nil
 }
 
 type proxyOption struct {

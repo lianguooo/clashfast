@@ -23,11 +23,11 @@ func TestWaylineSmart(t *testing.T) {
 		want string
 	}{
 		{"blocked.test", nil, false, "REJECT"}, {"except.test", nil, false, "DIRECT"},
-		{"other.test", []netip.Addr{out}, false, "fixed"}, {"cn.test", []netip.Addr{a, b}, false, "DIRECT"},
-		{"split.test", []netip.Addr{a, out}, false, "fixed"}, {"offline.test", []netip.Addr{a}, true, "fixed"},
-		{"empty.test", nil, false, "fixed"},
+		{"other.test", []netip.Addr{out}, false, ""}, {"cn.test", []netip.Addr{a, b}, false, "DIRECT"},
+		{"split.test", []netip.Addr{a, out}, false, ""}, {"offline.test", []netip.Addr{a}, true, ""},
+		{"empty.test", nil, false, ""},
 	} {
-		m := C.Metadata{Host: tc.host, SpecialProxy: "fixed"}
+		m := C.Metadata{Host: tc.host}
 		target, _ := waylineDecision(&m, rules, region, func(context.Context, string) ([]netip.Addr, error) {
 			if tc.fail {
 				return tc.ips, errors.New("DNS")
@@ -37,11 +37,31 @@ func TestWaylineSmart(t *testing.T) {
 		if target != tc.want {
 			t.Errorf("%s got %s", tc.host, target)
 		}
-		if tc.host == "cn.test" && m.DstIP != a {
+		if tc.host == "cn.test" && (m.DstIP != a || m.RemoteAddress() != "192.0.2.2:0") {
 			t.Error("DNS result not pinned")
 		}
 	}
-	if _, _, err := waylineRoute(&C.Metadata{InName: "wv:fixed:gone", SpecialProxy: "gone"}); err == nil {
+	if _, _, err := browserRoute(&C.Metadata{}, nil, region); err == nil {
 		t.Error("missing exit must fail")
+	}
+}
+
+type browserProxy struct{ C.Proxy }
+
+func (*browserProxy) Type() C.AdapterType { return C.Socks5 }
+func (*browserProxy) Name() string        { return "DIRECT" }
+
+func TestWaylineBrowserUsesExactProviderProxy(t *testing.T) {
+	fixed := &browserProxy{}
+	m := &C.Metadata{DstIP: netip.MustParseAddr("198.51.100.1")}
+	region, err := common.NewIPCIDR("192.0.2.0/24", "DIRECT")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, classifier := range []C.Rule{nil, region} {
+		got, _, err := browserRoute(m, fixed, classifier)
+		if err != nil || got != fixed {
+			t.Fatal("bound proxy replaced by static name or system policy")
+		}
 	}
 }

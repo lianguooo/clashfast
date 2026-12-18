@@ -46,6 +46,7 @@ GEMINI.md
 
 # Local lab, diagnostics and upstream-only release infrastructure
 /tests/maclab/
+/chrome/.install-test-*/
 /docs/0[1-5]*
 /core/test/
 /core/transport/openvpn/*_test.go

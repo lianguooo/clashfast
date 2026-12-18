@@ -1,53 +1,90 @@
 import { z } from 'zod';
-export const entry = z
-  .object({
-    name: z
-      .string()
-      .min(1)
-      .max(96)
-      .refine((s) => s.trim() && !/\p{Cc}/u.test(s)),
-    port: z
-      .number()
-      .int()
-      .min(1024)
-      .max(65535)
-      .refine((p) => p !== 18643 && p !== 18644),
-  })
-  .strict();
+
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
+const utf8 = new TextEncoder();
+const label = (limit: number) =>
+  z.string().refine((s) => !!s.trim() && !/\p{Cc}/u.test(s) && utf8.encode(s).length <= limit);
+const node = z.object({ id: digest, name: label(512), source: label(128) }).strict();
+export type NodeInfo = z.infer<typeof node>;
 export const mode = z.enum(['global', 'smart', 'system']);
 export type Mode = z.infer<typeof mode>;
-export const choice = z
+export const modeNames = { global: '全局代理', smart: '智能分流', system: '跟随系统' } as const;
+const port = z
+  .number()
+  .int()
+  .min(1024)
+  .max(65535)
+  .refine((n) => n !== 18643 && n !== 18644);
+export const nodePage = z
+  .object({
+    version: z.literal(3),
+    ready: z.boolean(),
+    revision: z.union([digest, z.literal('')]),
+    more: z.boolean(),
+    nodes: z.array(node).max(128),
+  })
+  .strict()
+  .refine((r) =>
+    r.ready
+      ? !!r.revision && (!r.more || r.nodes.length === 128)
+      : !r.revision && !r.nodes.length && !r.more,
+  );
+export const lease = z
+  .object({
+    version: z.literal(3),
+    ready: z.boolean(),
+    port: port.nullable(),
+  })
+  .strict()
+  .refine((r) => r.ready === (r.port !== null));
+
+const selection = z
   .object({
     mode,
-    entry: entry.nullable(),
-    enabled: z.boolean(),
-    port: entry.shape.port.nullable(),
+    id: z.union([digest, z.literal('')]),
   })
   .strict()
-  .refine((r) => !r.enabled || r.mode === 'system' || !!r.entry);
-export type Choice = z.infer<typeof choice>;
-export const endpoint = entry.extend({ smartPort: entry.shape.port.nullable() });
-export type Endpoint = z.infer<typeof endpoint>;
-export const catalog = z
+  .refine((s) => (s.mode === 'system') === (s.id === ''));
+export const request = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('read') }).strict(),
+  z.object({ action: z.literal('mode'), value: mode }).strict(),
+  z.object({ action: z.literal('bind'), value: selection }).strict(),
+  z.object({ action: z.literal('release') }).strict(),
+]);
+export type Request = z.infer<typeof request>;
+
+export const profile = z
   .object({
-    version: z.literal(2),
-    ready: z.boolean(),
-    systemPort: entry.shape.port.nullable(),
-    entries: z.array(endpoint).max(32),
+    mode,
+    binding: z
+      .object({
+        mode,
+        node: node.nullable(),
+        port: port.nullable(),
+      })
+      .strict()
+      .refine((b) => (b.mode === 'system') === (b.node === null))
+      .nullable(),
+    releasing: z.boolean(),
   })
   .strict()
-  .refine((r) => {
-    if (!r.ready) return !r.entries.length && r.systemPort === null;
-    const ports = r.entries.flatMap((e) =>
-      e.smartPort === null ? [e.port] : [e.port, e.smartPort],
-    );
-    if (r.systemPort === null) return false;
-    ports.push(r.systemPort);
-    return new Set(ports).size === ports.length;
-  });
-export type Catalog = z.infer<typeof catalog>;
-export type Entry = z.infer<typeof entry>;
-export const same = (a: Entry, b: Entry) => a.port === b.port && a.name === b.name;
+  .refine((p) => !p.releasing || p.binding === null);
+export type Profile = z.infer<typeof profile>;
+export type Binding = NonNullable<Profile['binding']>;
+export type Directory = { ready: boolean; revision: string; nodes: NodeInfo[] };
+export type View = Directory & {
+  version: 3;
+  mode: Mode;
+  enabled: boolean;
+  activeMode: Mode | null;
+  current: NodeInfo | null;
+  port: number | null;
+  active: boolean;
+  blocked: boolean;
+  editable: boolean;
+  issue: string;
+};
+
 export const bypassList = [
   '<local>',
   'localhost',

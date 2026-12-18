@@ -1,27 +1,71 @@
 package route
 
 import (
-	"github.com/metacubex/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/metacubex/http/httptest"
 )
 
 func TestWaylineLocalOnlyAndNoUpgrade(t *testing.T) {
-	for _, local := range []bool{true, false} {
-		for _, req := range []struct{ method, path string }{{"POST", "/upgrade"}, {"POST", "/upgrade/"}, {"POST", "/upgrade/ui"}, {"GET", "/wayline/entriesV2"}} {
-			r := httptest.NewRequest(req.method, req.path, nil)
+	local := localRouter(&Config{})
+	public := router(false, "", "", Cors{})
+	for _, tc := range []struct{ method, path, body, want string }{
+		{"POST", "/upgrade", "", ""}, {"POST", "/upgrade/", "", ""}, {"POST", "/upgrade/ui", "", ""},
+		{"GET", "/wayline/entriesV2", "", ""},
+		{"GET", "/wayline/nodesV3?page=0", "", `{"version":3,"ready":false,"revision":"","more":false,"nodes":[]}`},
+		{"GET", "/wayline/nodesV3?page=2147483647", "", `{"version":3,"ready":false,"revision":"","more":false,"nodes":[]}`},
+		{"POST", "/wayline/bindV3", `{"mode":"system","id":""}`, `{"version":3,"ready":false,"port":null}`},
+	} {
+		for _, localOnly := range []bool{true, false} {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
 			w := httptest.NewRecorder()
-			if local {
-				localRouter(&Config{}).ServeHTTP(w, r)
+			if localOnly {
+				local.ServeHTTP(w, req)
 			} else {
-				router(false, "", "", Cors{}).ServeHTTP(w, r)
+				public.ServeHTTP(w, req)
 			}
-			if local && req.method == "GET" {
-				if w.Code != 200 || w.Body.String() != "{\"version\":2,\"ready\":false,\"systemPort\":null,\"entries\":[]}\n" {
-					t.Error(w.Code, w.Body.String())
+			if localOnly && tc.want != "" {
+				if w.Code != 200 || strings.TrimSpace(w.Body.String()) != tc.want || w.Header().Get("Cache-Control") != "no-store" {
+					t.Errorf("%s: %d %s", tc.path, w.Code, w.Body)
 				}
 			} else if w.Code != 404 && w.Code != 405 {
-				t.Error(req.path, w.Code)
+				t.Errorf("%s unexpectedly reachable: %d", tc.path, w.Code)
 			}
+		}
+	}
+}
+
+func TestWaylineRejectMalformedBrowserRequests(t *testing.T) {
+	r := localRouter(&Config{})
+	for _, query := range []string{"", "page=", "page=+1", "page=00", "page=2147483648", "page=-1", "page=0&page=1", "page=0&foo=x"} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("GET", "/wayline/nodesV3?"+query, nil))
+		if w.Code != 400 {
+			t.Errorf("GET %q: status %d", query, w.Code)
+		}
+	}
+	for _, body := range []string{
+		"{}", "null", `{"mode":"system"}`, `{"mode":"system","id":null}`,
+		`{"mode":"system","id":""} {}`, `{"mode":"system","id":"","id":""}`,
+		`{"mode":"global","mode":"system","id":""}`, `{"Mode":"system","id":""}`,
+		`{"mode":"system","id":"","port":1080}`, `{"mode":"system","id":"a"}`,
+		`{"mode":"fixed","id":""}`, `{"mode":"smart","id":""}`,
+		`{"mode":"global","id":"` + strings.Repeat("A", 64) + `"}`,
+		`{"mode":"global","id":"` + strings.Repeat("g", 64) + `"}`,
+		`{"mode":"system","id":""}` + strings.Repeat(" ", 1024),
+	} {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("POST", "/wayline/bindV3", strings.NewReader(body)))
+		if w.Code != 400 {
+			t.Errorf("body %q: status %d", body, w.Code)
+		}
+	}
+	for _, mode := range []string{"smart", "global"} {
+		body := `{"id":"` + strings.Repeat("0a", 32) + `","mode":"` + mode + `"}`
+		input, ok := parseBrowserBinding(strings.NewReader(body))
+		if !ok || input.Mode != mode {
+			t.Errorf("rejected valid %s", mode)
 		}
 	}
 }

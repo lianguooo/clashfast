@@ -2,12 +2,7 @@ import { expect, it } from 'vitest'
 
 import type { WaylineSnapshot } from '@/services/cmds'
 
-import {
-  editSettings,
-  suggestPort,
-  toSettings,
-  validateDraft,
-} from './wayline-draft'
+import { editSettings, toSettings, validateDraft } from './wayline-draft'
 
 const snapshot: WaylineSnapshot = {
   profile: 'local',
@@ -18,7 +13,7 @@ const snapshot: WaylineSnapshot = {
   settings: {
     warm: ['one'],
     systemPort: 19640,
-    entries: [{ name: 'one', port: 19641, smartPort: 19642 }],
+    entries: [],
     apps: [
       {
         path: '/Applications/Tools (Dev), Ltd.app',
@@ -40,27 +35,20 @@ it('keeps ordered app rules and excludes transient UI keys from the settings pay
   )
 })
 
-it('prevents duplicate fixed, smart and system ports or reserved ports', () => {
-  const draft = editSettings(snapshot.settings)
-  expect(suggestPort(draft)).toBe(19643)
-  for (const smartPort of [19640, 19641, 18643, 18644, 65536]) {
-    draft.entries[0].smartPort = smartPort
-    expect(validateDraft(draft, snapshot, false)?.field).toBe(
-      draft.entries[0].key + '-smart',
-    )
+it('retains retired settings without using them to validate unrelated app changes', () => {
+  const original = {
+    ...snapshot.settings,
+    warm: ['retired'],
+    entries: [{ name: 'retired', port: 19641, smartPort: null }],
   }
-  draft.entries[0].smartPort = null
+  const draft = editSettings(original)
+  draft.apps[0].target = 'DIRECT'
   expect(validateDraft(draft, snapshot, false)).toBeUndefined()
-})
-
-it('ignores stale warm selections without weakening browser binding validation', () => {
-  const draft = editSettings(snapshot.settings)
-  draft.entries[0].name = 'group'
-  expect(validateDraft(draft, snapshot, false)?.tab).toBe('entries')
-  draft.warm = ['removed', 'two']
-  expect(validateDraft(draft, snapshot, false)?.tab).toBe('entries')
-  draft.entries[0].name = 'two'
-  expect(validateDraft(draft, snapshot, false)).toBeUndefined()
+  expect(toSettings(draft)).toEqual({
+    ...original,
+    apps: [{ ...original.apps[0], target: 'DIRECT' }, original.apps[1]],
+  })
+  expect(original.apps[0].target).toBe('group')
 })
 
 it('validates platform-specific executable boundaries', () => {

@@ -13,13 +13,13 @@ def chromium_id(manifest):
     return ''.join(chr(97+int(c,16)) for c in digits)
 
 def host_checks(exe,origin,temp):
-    request=b'{"op":"entriesV2"}'
+    request=b'{"op":"nodesV3","page":0}'
     frame=struct.pack('<I',len(request))+request
     env={'PATH':'/usr/bin:/bin','TMPDIR':str(temp),'HOME':str(temp)}
     result=subprocess.run([exe,origin],env=env,input=frame,capture_output=True,check=True)
     length=struct.unpack('<I',result.stdout[:4])[0]
     assert length==len(result.stdout)-4
-    assert json.loads(result.stdout[4:])=={'version':2,'ready':False,'systemPort':None,'entries':[]}
+    assert json.loads(result.stdout[4:])=={'version':3,'ready':False,'revision':'','more':False,'nodes':[]}
     rejected=subprocess.run([exe,'chrome-extension://invalid/'],env=env,input=frame,capture_output=True)
     assert rejected.returncode==64 and not rejected.stdout
 
@@ -33,6 +33,7 @@ def check(archive,folder):
         extension='/clashfastplugin/extension/'
         manifest=json.loads(z.read(next(n for n in files if n.endswith(extension+'manifest.json'))))
         assert manifest['name']=='clashfastplugin' and manifest['version']==version
+        assert not any(r['enabled'] for r in manifest.get('declarative_net_request', {}).get('rule_resources', []))
         identity=chromium_id(manifest)
         assert identity==Path('chrome/extension-id.txt').read_text().strip()
         assert manifest['incognito']=='not_allowed' and 'nativeMessaging' in manifest['permissions']
@@ -40,7 +41,7 @@ def check(archive,folder):
         setup=z.read(next(n for n in files if n.endswith('/clashfastplugin/'+install)))
         assert identity.encode() in setup
         worker=z.read(next(n for n in files if n.endswith(extension+'worker.js')))
-        assert b'app.wayline.verge.chrome' in worker and b'entriesV2' in worker
+        assert b'app.wayline.verge.chrome' in worker and b'nodesV3' in worker and b'bindV3' in worker and b'entriesV2' not in worker
         if not mac:
             for suffix in ['clashfast.exe','wv-mihomo.exe','clashfastplugin/wv-host.exe','resources/wv-service.exe',
                            'resources/wv-service-install.exe','resources/wv-service-uninstall.exe']:
@@ -65,7 +66,7 @@ def check(archive,folder):
     assert b'open_clashfast_plugin' in binary and b'check_clashfast_update' in binary
     assert b'https://github.com/lianguooo/clashfast/releases/latest/download/latest.json' in binary
     core=contents/'MacOS/wv-mihomo'
-    assert b'v1.19.35-clashfast.1' in subprocess.check_output([core,'-v'])
+    assert b'v1.19.35-clashfast.2' in subprocess.check_output([core,'-v'])
     run(core,'-t','-d',folder,'-f',ROOT/'tests/offline.yaml')
     for name in ('wv-service','wv-service-install','wv-service-uninstall'):
         exe=contents/'Resources/resources'/name

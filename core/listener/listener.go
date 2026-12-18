@@ -638,6 +638,11 @@ func PatchInboundListeners(newListenerMap map[string]C.InboundListener, tunnel C
 		}
 	}
 	for name, newListener := range newListenerMap {
+		// Reserved legacy browser listeners must stay inert even on reloading
+		// an old generated YAML. Browser v3 only opens sockets on demand.
+		if strings.HasPrefix(name, "wv:") {
+			continue
+		}
 		if _, ok := inboundListeners[name]; ok {
 			continue
 		}
