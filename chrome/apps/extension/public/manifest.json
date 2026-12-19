@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "clashfastplugin",
-  "version": "2.8.3",
+  "version": "2.8.4",
   "description": "从 clashfast 的节点列表中为当前 Chrome 个人资料选择出口。连接后离线保护，断开后恢复原设置。",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnipIDVu6OcMTXw4i2TmFEdRNfMxCSim5PVDkkjh6P7TWF88kcP03JbLOyZO7SiSl3Z448HZFNsNToQPmSJwqX8tx6r077Q1rImjVfV064ZYyVmDs+ZwTKCK1xoB13q+Xnl0YFxalmDd1E7Ngu6lvTOqxDtI/KOKoOTvfOz7jmXhQMgIpC1wCGlpqN23aIGNYjqKXYgQxp2Zj3A6EN3pP/oKPhwRkb2/jnPhZ0j8yrEzwmKsKVlgh9k7gIqowIzolgy0pS2XSW35MCufr+e9Dx7Pd+J14Q5XLRmhohg6ybBpJ9SlKQI8Koy9/o7vEJsV3m7N8IkZ26WkY8y63DTXbzQIDAQAB",

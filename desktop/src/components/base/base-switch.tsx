@@ -22,7 +22,6 @@ export const Switch = styled((props: SwitchProps) => (
   '& .MuiSwitch-switchBase': {
     padding: 0,
     margin: 2,
-    color: '#fff',
     transitionDuration: '300ms',
     '&.Mui-checked': {
       transform: 'translateX(14px)',
@@ -50,6 +49,7 @@ export const Switch = styled((props: SwitchProps) => (
     },
   },
   '& .MuiSwitch-thumb': {
+    color: '#fff',
     boxSizing: 'border-box',
     width: 18,
     height: 18,

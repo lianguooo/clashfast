@@ -6,7 +6,6 @@ import {
   ListItem,
   ListItemText,
   MenuItem,
-  Select,
   TextField,
   styled,
 } from '@mui/material'
@@ -35,6 +34,7 @@ import getSystem from '@/utils/get-system'
 import { useSettingDialog } from '../settings-search-context'
 
 import { GuardState } from './guard-state'
+import { SettingSelect } from './setting-select'
 
 const OS = getSystem()
 
@@ -238,7 +238,9 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
             onChange={(value) => onChangeData({ notice_position: value })}
             onGuard={(value) => patchVerge({ notice_position: value })}
           >
-            <Select size="small" sx={{ width: 180, '> div': { py: '7.5px' } }}>
+            <SettingSelect
+              label={t('settings.components.verge.layout.fields.toastPosition')}
+            >
               <MenuItem value="top-right">
                 {t(
                   'settings.components.verge.layout.options.toastPosition.topRight',
@@ -259,7 +261,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
                   'settings.components.verge.layout.options.toastPosition.bottomLeft',
                 )}
               </MenuItem>
-            </Select>
+            </SettingSelect>
           </GuardState>
         </Item>
 
@@ -361,7 +363,9 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
             onChange={(value) => onChangeData({ menu_icon: value })}
             onGuard={(value) => patchVerge({ menu_icon: value })}
           >
-            <Select size="small" sx={{ width: 140, '> div': { py: '7.5px' } }}>
+            <SettingSelect
+              label={t('settings.components.verge.layout.fields.navIcon')}
+            >
               <MenuItem value="monochrome">
                 {t('settings.components.verge.layout.options.icon.monochrome')}
               </MenuItem>
@@ -371,7 +375,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
               <MenuItem value="disable">
                 {t('settings.components.verge.layout.options.icon.disable')}
               </MenuItem>
-            </Select>
+            </SettingSelect>
           </GuardState>
         </Item>
 
@@ -405,9 +409,8 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
               onChange={(e) => onChangeData({ tray_icon: e })}
               onGuard={(e) => patchVerge({ tray_icon: e })}
             >
-              <Select
-                size="small"
-                sx={{ width: 140, '> div': { py: '7.5px' } }}
+              <SettingSelect
+                label={t('settings.components.verge.layout.fields.trayIcon')}
               >
                 <MenuItem value="monochrome">
                   {t(
@@ -417,7 +420,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
                 <MenuItem value="colorful">
                   {t('settings.components.verge.layout.options.icon.colorful')}
                 </MenuItem>
-              </Select>
+              </SettingSelect>
             </GuardState>
           </Item>
         )}
@@ -477,7 +480,11 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
               patchVerge({ tray_proxy_groups_display_mode: value })
             }
           >
-            <Select size="small" sx={{ width: 140, '> div': { py: '7.5px' } }}>
+            <SettingSelect
+              label={t(
+                'settings.components.verge.layout.fields.proxyGroupsDisplayMode',
+              )}
+            >
               <MenuItem value="default">
                 {t(
                   'settings.components.verge.layout.options.proxyGroupsDisplayMode.default',
@@ -493,7 +500,7 @@ export const LayoutViewer = forwardRef<DialogRef>((_, ref) => {
                   'settings.components.verge.layout.options.proxyGroupsDisplayMode.disable',
                 )}
               </MenuItem>
-            </Select>
+            </SettingSelect>
           </GuardState>
         </Item>
         <Item data-setting-target="settings.components.verge.layout.fields.showOutboundModesInline">

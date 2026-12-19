@@ -1,16 +1,15 @@
 import {
   DeleteForeverRounded,
-  PauseCircleOutlineRounded,
-  PlayCircleOutlineRounded,
   SettingsRounded,
   WarningRounded,
 } from '@mui/icons-material'
-import { Box, Typography, alpha, useTheme } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useLockFn } from 'ahooks'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { type DialogRef, Switch, TooltipIcon } from '@/components/base'
+import { SettingItem } from '@/components/setting/mods/setting-comp'
 import { SysproxyViewer } from '@/components/setting/mods/sysproxy-viewer'
 import { TunViewer } from '@/components/setting/mods/tun-viewer'
 import { useServiceUninstaller } from '@/hooks/use-service-uninstaller'
@@ -37,7 +36,7 @@ interface SwitchRowProps {
   /** Return false to roll back without reporting an error. */
   onToggle: (value: boolean) => Promise<boolean | void>
   onError?: (err: Error) => void
-  highlight?: boolean
+  target: string
 }
 
 /**
@@ -53,10 +52,9 @@ const SwitchRow = ({
   extraIcons,
   onToggle,
   onError,
-  highlight,
+  target,
   compact,
 }: SwitchRowProps) => {
-  const theme = useTheme()
   const [checked, setChecked] = useState(active)
   const pendingRef = useRef(false)
 
@@ -82,23 +80,44 @@ const SwitchRow = ({
       })
   }
 
+  const actions = (
+    <>
+      <TooltipIcon
+        title={infoTitle}
+        icon={SettingsRounded}
+        onClick={onInfoClick}
+      />
+      {extraIcons}
+    </>
+  )
+  const control = (
+    <Switch
+      edge={compact ? false : 'end'}
+      slotProps={{ input: { 'aria-label': label } }}
+      disabled={disabled}
+      checked={checked}
+      onChange={handleChange}
+    />
+  )
+
+  if (!compact) {
+    return (
+      <SettingItem data-setting-target={target} label={label} extra={actions}>
+        {control}
+      </SettingItem>
+    )
+  }
+
   return (
     <Box
       sx={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        p: compact ? 0 : 1,
-        pr: compact ? 0 : 2,
-        minHeight: compact ? 40 : undefined,
+        width: '100%',
+        minHeight: 40,
         gap: 0.75,
-        borderRadius: 1.5,
-        bgcolor:
-          highlight && !compact
-            ? alpha(theme.palette.success.main, 0.07)
-            : 'transparent',
         opacity: disabled ? 0.6 : 1,
-        transition: 'background-color 0.3s',
       }}
     >
       <Box
@@ -106,23 +125,15 @@ const SwitchRow = ({
           display: 'flex',
           alignItems: 'center',
           minWidth: 0,
-          flexWrap: compact ? 'wrap' : 'nowrap',
-          ...(compact && {
-            '& .MuiIconButton-root': { m: 0, p: 0.35, fontSize: 16 },
-          }),
+          flexWrap: 'wrap',
+          '& .MuiIconButton-root': { m: 0, p: 0.35, fontSize: 16 },
         }}
       >
-        {!compact &&
-          (active ? (
-            <PlayCircleOutlineRounded sx={{ color: 'success.main', mr: 1 }} />
-          ) : (
-            <PauseCircleOutlineRounded sx={{ color: 'text.disabled', mr: 1 }} />
-          ))}
         <Typography
           variant="subtitle1"
           sx={{
-            fontWeight: compact ? 600 : 500,
-            fontSize: compact ? 13 : 15,
+            fontWeight: 600,
+            fontSize: 13,
             pr: 0.4,
             lineHeight: 1.25,
             overflowWrap: 'anywhere',
@@ -130,22 +141,9 @@ const SwitchRow = ({
         >
           {label}
         </Typography>
-        <TooltipIcon
-          title={infoTitle}
-          icon={SettingsRounded}
-          onClick={onInfoClick}
-          sx={{ ml: 1 }}
-        />
-        {extraIcons}
+        {actions}
       </Box>
-
-      <Switch
-        edge={compact ? false : 'end'}
-        slotProps={{ input: { 'aria-label': label } }}
-        disabled={disabled}
-        checked={checked}
-        onChange={handleChange}
-      />
+      {control}
     </Box>
   )
 }
@@ -203,7 +201,7 @@ const ProxyControlSwitches = ({
   const isTunMode = label === t('settings.sections.system.toggles.tunMode')
 
   return (
-    <Box sx={{ width: '100%', pr: compact ? 0 : 2 }}>
+    <>
       {isSystemProxyMode && (
         <SwitchRow
           compact={compact}
@@ -213,7 +211,7 @@ const ProxyControlSwitches = ({
           onInfoClick={() => sysproxyRef.current?.open()}
           onToggle={handleSystemProxyToggle}
           onError={onError}
-          highlight={systemProxyIndicator}
+          target="settings.sections.system.toggles.systemProxy"
         />
       )}
 
@@ -228,7 +226,7 @@ const ProxyControlSwitches = ({
           onInfoClick={() => tunRef.current?.open()}
           onToggle={handleTunToggle}
           onError={onError}
-          highlight={(enable_tun_mode && isTunModeAvailable) || false}
+          target="settings.sections.system.toggles.tunMode"
           extraIcons={
             <>
               {!isTunModeAvailable && (
@@ -237,7 +235,7 @@ const ProxyControlSwitches = ({
                     'settings.sections.proxyControl.tooltips.tunUnavailable',
                   )}
                   icon={WarningRounded}
-                  sx={{ color: 'warning.main', ml: 1 }}
+                  sx={{ color: 'warning.main' }}
                 />
               )}
               {isServiceInstallReady && (
@@ -249,7 +247,6 @@ const ProxyControlSwitches = ({
                   color="secondary"
                   data-setting-target="service-uninstall"
                   onClick={onUninstallService}
-                  sx={{ ml: 1 }}
                 />
               )}
             </>
@@ -259,7 +256,7 @@ const ProxyControlSwitches = ({
 
       {isSystemProxyMode && <SysproxyViewer ref={sysproxyRef} />}
       {isTunMode && <TunViewer ref={tunRef} />}
-    </Box>
+    </>
   )
 }
 

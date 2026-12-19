@@ -182,13 +182,14 @@ const SettingVergeAdvanced = ({ onError: _ }: Props) => {
           <Button
             size="small"
             disabled={checking}
-            sx={{ mr: 1 }}
             onClick={() => void checkUpdate().catch(() => {})}
           >
             {checking ? '检查中…' : '检查更新'}
           </Button>
         )}
-        <Typography sx={{ py: '7px', pr: 1 }}>v{version}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          v{version}
+        </Typography>
       </SettingItem>
     </SettingList>
   )

@@ -1,5 +1,5 @@
 import { LanRounded, SettingsRounded } from '@mui/icons-material'
-import { MenuItem, Select, TextField, Typography } from '@mui/material'
+import { MenuItem, Typography } from '@mui/material'
 import { useLockFn } from 'ahooks'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -30,6 +30,7 @@ import { HeaderConfiguration } from './mods/external-controller-cors'
 import { GuardState } from './mods/guard-state'
 import { NetworkInterfaceViewer } from './mods/network-interface-viewer'
 import { SettingItem, SettingList } from './mods/setting-comp'
+import { SettingSelect } from './mods/setting-select'
 import { TunnelsViewer } from './mods/tunnels-viewer'
 import { WebUIViewer } from './mods/web-ui-viewer'
 
@@ -271,7 +272,9 @@ const SettingClash = ({ onError }: Props) => {
             return patchClash({ 'log-level': e })
           }}
         >
-          <Select size="small" sx={{ width: 100, '> div': { py: '7.5px' } }}>
+          <SettingSelect
+            label={t('settings.sections.clash.form.fields.logLevel')}
+          >
             <MenuItem value="debug">
               {t('settings.sections.clash.form.options.logLevel.debug')}
             </MenuItem>
@@ -287,25 +290,18 @@ const SettingClash = ({ onError }: Props) => {
             <MenuItem value="silent">
               {t('settings.sections.clash.form.options.logLevel.silent')}
             </MenuItem>
-          </Select>
+          </SettingSelect>
         </GuardState>
       </SettingItem>
 
       <SettingItem
         data-setting-target="settings.sections.clash.form.fields.portConfig"
         label={t('settings.sections.clash.form.fields.portConfig')}
+        onClick={() => portRef.current?.open()}
       >
-        <TextField
-          autoComplete="new-password"
-          disabled={false}
-          size="small"
-          value={displayedMixedPort}
-          sx={{ width: 100, input: { py: '7.5px', cursor: 'pointer' } }}
-          onClick={(e) => {
-            portRef.current?.open()
-            ;(e.target as HTMLElement).blur()
-          }}
-        />
+        <Typography variant="body2" color="text.secondary">
+          {displayedMixedPort}
+        </Typography>
       </SettingItem>
 
       <SettingItem
@@ -342,7 +338,9 @@ const SettingClash = ({ onError }: Props) => {
           />
         }
       >
-        <Typography sx={{ py: '7px', pr: 1 }}>{version}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {version}
+        </Typography>
       </SettingItem>
 
       {isWIN && (

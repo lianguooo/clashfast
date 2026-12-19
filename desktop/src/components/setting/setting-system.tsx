@@ -1,4 +1,3 @@
-import { Box } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 
 import { Switch, TooltipIcon, switchChangeValue } from '@/components/base'
@@ -25,19 +24,15 @@ const SettingSystem = ({ onError }: Props) => {
 
   return (
     <SettingList title={t('settings.sections.system.title')}>
-      <Box data-setting-target="settings.sections.system.toggles.tunMode">
-        <ProxyControlSwitches
-          label={t('settings.sections.system.toggles.tunMode')}
-          onError={onError}
-        />
-      </Box>
+      <ProxyControlSwitches
+        label={t('settings.sections.system.toggles.tunMode')}
+        onError={onError}
+      />
 
-      <Box data-setting-target="settings.sections.system.toggles.systemProxy">
-        <ProxyControlSwitches
-          label={t('settings.sections.system.toggles.systemProxy')}
-          onError={onError}
-        />
-      </Box>
+      <ProxyControlSwitches
+        label={t('settings.sections.system.toggles.systemProxy')}
+        onError={onError}
+      />
 
       <SettingItem
         data-setting-target="settings.sections.system.fields.autoLaunch"

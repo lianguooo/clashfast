@@ -85,6 +85,7 @@ export function SettingWayline() {
         {sections.map(({ id, label, Icon, color }) => (
           <li key={id}>
             <ListItemButton
+              className="settings-row"
               onClick={() => setActive(id)}
               aria-haspopup="dialog"
             >
@@ -201,6 +202,17 @@ function WaylineDialog({
         open
         onClose={requestClose}
         aria-labelledby="wayline-title"
+        slotProps={{
+          paper: {
+            sx: {
+              // Keep the tabs anchored while allowing short panels to shrink.
+              '--dialog-top': 'clamp(32px, 50vh - 240px, 25vh)',
+              alignSelf: 'flex-start',
+              mt: 'var(--dialog-top)',
+              maxHeight: 'calc(100% - var(--dialog-top) - 32px)',
+            },
+          },
+        }}
       >
         <DialogTitle id="wayline-title" sx={{ pb: 0 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: 'baseline' }}>
@@ -220,46 +232,42 @@ function WaylineDialog({
         <Tabs
           value={tab}
           variant="fullWidth"
+          sx={{ mx: 3, mt: 1.5 }}
           onChange={(_, next: WaylineTab) => setTab(next)}
           aria-label="clashfast 设置"
         >
           {sections.map(({ id, label }) => (
-            <Tab
-              key={id}
-              value={id}
-              label={label}
-              disabled={saving}
-              sx={{ textTransform: 'none', minWidth: 0, px: 0.5 }}
-            />
+            <Tab key={id} value={id} label={label} disabled={saving} />
           ))}
         </Tabs>
-        <DialogContent dividers sx={{ minHeight: 182 }}>
-          {tab === 'warm' && <WarmFields key={profiles?.current} />}
-          {tab === 'plugin' && <BrowserSetup />}
-          {editingApps && loading && <LinearProgress aria-label="读取配置" />}
-          {editingApps && !loading && !!error && (
-            <Alert
-              severity="error"
-              action={
-                <Button color="inherit" onClick={refresh}>
-                  重试
-                </Button>
-              }
-            >
-              {String(error)}
-            </Alert>
-          )}
-          {editingApps && changedProfile && (
-            <Alert severity="warning">
-              当前配置已切换。请关闭并重新打开 clashfast 设置。
-            </Alert>
-          )}
-          {editingApps && editor && !changedProfile && (
-            <Box inert={saving} sx={{ pt: 0.5 }}>
-              <AppFields {...editor} change={change} issue={issue} />
-            </Box>
-          )}
-        </DialogContent>
+        {tab !== 'plugin' && (
+          <DialogContent key={tab} sx={{ pt: 2 }}>
+            {tab === 'warm' && <WarmFields key={profiles?.current} />}
+            {editingApps && loading && <LinearProgress aria-label="读取配置" />}
+            {editingApps && !loading && !!error && (
+              <Alert
+                severity="error"
+                action={
+                  <Button color="inherit" onClick={refresh}>
+                    重试
+                  </Button>
+                }
+              >
+                {String(error)}
+              </Alert>
+            )}
+            {editingApps && changedProfile && (
+              <Alert severity="warning">
+                当前配置已切换。请关闭并重新打开 clashfast 设置。
+              </Alert>
+            )}
+            {editingApps && editor && !changedProfile && (
+              <Box inert={saving} sx={{ pt: 0.5 }}>
+                <AppFields {...editor} change={change} issue={issue} />
+              </Box>
+            )}
+          </DialogContent>
+        )}
         {editingApps && !changedProfile && failure && (
           <Alert
             severity="error"
@@ -269,14 +277,13 @@ function WaylineDialog({
           </Alert>
         )}
         {editingApps && !changedProfile && saved && (
-          <Alert severity="success">
-            应用分流已保存，新规则仅适用于新连接。
-          </Alert>
+          <Alert severity="success">应用分流已保存</Alert>
         )}
-        <DialogActions>
+        <DialogActions sx={{ px: 3, pt: tab === 'plugin' ? 3 : 0, pb: 2 }}>
           <Button onClick={requestClose} disabled={saving}>
             {dirty && editingApps ? '取消' : '关闭'}
           </Button>
+          {tab === 'plugin' && <BrowserSetup />}
           {editingApps && (
             <Button
               variant="contained"

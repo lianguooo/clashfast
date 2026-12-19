@@ -137,22 +137,25 @@ it('keeps automatic warmup read-only and renders app targets without browser con
   expect(warm).not.toContain('Tokyo 01')
   expect(apps).toContain('value="/Applications/Tools (Private).app"')
   expect(apps).toContain('拒绝 · REJECT')
+  expect(apps).toContain('启用规则 1')
+  expect(apps).toContain('删除规则 1')
+  expect(apps).not.toContain('请启用 TUN')
+  const empty = renderToStaticMarkup(
+    createElement(AppFields, {
+      ...props,
+      draft: { ...props.draft, apps: [] },
+    }),
+  )
+  expect(empty).toContain('添加应用规则')
+  expect(empty).not.toContain('role="alert"')
 })
 
 it('offers the unpacked extension setup without requiring a profile or choosing an exit', () => {
   const setup = renderToStaticMarkup(createElement(BrowserSetup))
   expect(setup).toContain('打开扩展目录')
-  expect(setup).toContain('clashfastplugin')
-  expect(setup).toContain('chrome://extensions')
-  expect(setup).toContain('开发者模式')
-  expect(setup).toContain('加载已解压的扩展程序')
-  expect(setup).toContain('静态节点')
-  expect(setup).toContain('动态订阅节点')
-  expect(setup).toContain('默认不接管')
-  expect(setup).toContain('点击节点')
-  expect(setup).toContain('跟随系统')
-  expect(setup).toContain('断开')
-  expect(setup).toContain('恢复原有')
+  expect(setup.match(/<button\b/g)).toHaveLength(1)
+  expect(setup).not.toContain('chrome://extensions')
+  expect(setup).not.toContain('开发者模式')
   expect(setup).not.toContain('<input')
   expect(setup).not.toContain('添加入口')
   expect(setup).not.toContain('端口')

@@ -4,7 +4,6 @@ import {
   ListItem,
   ListItemText,
   MenuItem,
-  Select,
   TextField,
 } from '@mui/material'
 import { useLockFn } from 'ahooks'
@@ -16,6 +15,8 @@ import { useVerge } from '@/hooks/use-verge'
 import { showNotice } from '@/services/notice-service'
 
 import { useSettingDialog } from '../settings-search-context'
+
+import { SettingSelect } from './setting-select'
 
 const APP_LOG_LEVEL_OPTIONS = [
   'trace',
@@ -140,9 +141,8 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
           <ListItemText
             primary={t('settings.modals.misc.fields.appLogLevel')}
           />
-          <Select
-            size="small"
-            sx={{ width: 100, '> div': { py: '7.5px' } }}
+          <SettingSelect
+            label={t('settings.modals.misc.fields.appLogLevel')}
             value={values.appLogLevel}
             onChange={(e) =>
               setValues((v) => ({
@@ -156,7 +156,7 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
                 {label}
               </MenuItem>
             ))}
-          </Select>
+          </SettingSelect>
         </ListItem>
 
         <ListItem
@@ -302,9 +302,8 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
           <ListItemText
             primary={t('settings.modals.misc.fields.proxyLayoutColumns')}
           />
-          <Select
-            size="small"
-            sx={{ width: 160, '> div': { py: '7.5px' } }}
+          <SettingSelect
+            label={t('settings.modals.misc.fields.proxyLayoutColumns')}
             value={values.proxyLayoutColumn}
             onChange={(e) =>
               setValues((v) => ({
@@ -321,7 +320,7 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
                 {i}
               </MenuItem>
             ))}
-          </Select>
+          </SettingSelect>
         </ListItem>
 
         <ListItem
@@ -331,9 +330,8 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
           <ListItemText
             primary={t('settings.modals.misc.fields.autoLogClean')}
           />
-          <Select
-            size="small"
-            sx={{ width: 160, '> div': { py: '7.5px' } }}
+          <SettingSelect
+            label={t('settings.modals.misc.fields.autoLogClean')}
             value={values.autoLogClean}
             onChange={(e) =>
               setValues((v) => ({
@@ -348,7 +346,7 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
                 {i.key}
               </MenuItem>
             ))}
-          </Select>
+          </SettingSelect>
         </ListItem>
 
         <ListItem

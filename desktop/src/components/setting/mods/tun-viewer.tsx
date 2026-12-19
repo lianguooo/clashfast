@@ -209,7 +209,17 @@ export function TunViewer({ ref }: { ref?: Ref<DialogRef> }) {
       onOk={onSave}
     >
       <span data-settings-dialog="tun-viewer" />
-      <List>
+      <List
+        sx={{
+          '& .MuiToggleButtonGroup-root': {
+            ml: 'auto',
+            width: 250,
+            maxWidth: '70%',
+            flexShrink: 0,
+            '& .MuiToggleButton-root': { flex: '1 1 auto' },
+          },
+        }}
+      >
         <ListItem
           data-setting-target="settings.modals.tun.fields.stack"
           sx={{ padding: '5px 2px' }}
@@ -238,14 +248,12 @@ export function TunViewer({ ref }: { ref?: Ref<DialogRef> }) {
             title={t('settings.modals.tun.tooltips.dnsMode')}
             sx={{ opacity: 0.7 }}
           />
-          <Box sx={{ marginLeft: 'auto' }}>
-            <DnsModeSwitch
-              value={values.dnsMode}
-              onChange={(value) => {
-                setValues((v) => ({ ...v, dnsMode: value }))
-              }}
-            />
-          </Box>
+          <DnsModeSwitch
+            value={values.dnsMode}
+            onChange={(value) => {
+              setValues((v) => ({ ...v, dnsMode: value }))
+            }}
+          />
         </ListItem>
 
         <ListItem

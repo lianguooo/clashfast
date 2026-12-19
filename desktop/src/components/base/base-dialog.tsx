@@ -55,10 +55,17 @@ export const BaseDialog: React.FC<Props> = ({
     >
       <DialogTitle>{title}</DialogTitle>
 
-      <DialogContent sx={contentSx}>{children}</DialogContent>
+      <DialogContent
+        sx={[
+          ...(Array.isArray(contentSx) ? contentSx : [contentSx]),
+          { maxWidth: 'calc(100% - 48px)' },
+        ]}
+      >
+        {children}
+      </DialogContent>
 
       {!disableFooter && (
-        <DialogActions>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
           {!disableCancel && (
             <Button variant="outlined" onClick={onCancel}>
               {cancelBtn}

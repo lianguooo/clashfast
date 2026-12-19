@@ -182,6 +182,7 @@ const LogPage = () => {
           mx: '10px',
           flexWrap: 'wrap',
           rowGap: 0.75,
+          columnGap: 1,
           display: 'flex',
           alignItems: 'center',
         }}
@@ -195,15 +196,7 @@ const LogPage = () => {
             if (value) setRouteFilter(value)
           }}
           aria-label={t('logs.routes.filter')}
-          sx={{
-            mr: 1,
-            '& .MuiToggleButton-root': {
-              px: 1.35,
-              height: 34,
-              whiteSpace: 'nowrap',
-              textTransform: 'none',
-            },
-          }}
+          sx={{ whiteSpace: 'nowrap' }}
         >
           {(['all', 'proxy', 'direct'] as const).map((route) => (
             <ToggleButton key={route} value={route}>

@@ -1,5 +1,11 @@
 import { LanOutlined, LanRounded, WarningRounded } from '@mui/icons-material'
-import { Box, Button, ButtonGroup, Typography } from '@mui/material'
+import {
+  Box,
+  Button,
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+} from '@mui/material'
 import { useLockFn } from 'ahooks'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -17,7 +23,7 @@ import {
   type ProxyChainItem,
 } from '@/components/proxy/proxy-chain-model'
 import { ProxyGroups } from '@/components/proxy/proxy-groups'
-import { CLASH_MODES } from '@/hooks/clash-mode'
+import { CLASH_MODES, type ClashMode } from '@/hooks/clash-mode'
 import { useClashModeController } from '@/hooks/use-clash-mode-controller'
 import {
   getRuntimeProxyChainConfig,
@@ -140,27 +146,43 @@ const ProxyPage = () => {
         )
       }
       header={
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            flexWrap: 'wrap',
+            gap: 1,
+            py: 1,
+            whiteSpace: 'nowrap',
+          }}
+        >
           <ProviderButton />
 
-          <ButtonGroup size="small">
+          <ToggleButtonGroup
+            exclusive
+            value={currentMode}
+            aria-label={t('home.page.cards.proxyMode')}
+            onChange={async (_, mode: ClashMode | null) => {
+              if (mode) await onChangeMode(mode)
+            }}
+          >
             {CLASH_MODES.map((mode) => (
-              <Button
-                key={mode}
-                variant={mode === currentMode ? 'contained' : 'outlined'}
-                onClick={() => onChangeMode(mode)}
-                sx={{ textTransform: 'capitalize' }}
-              >
+              <ToggleButton key={mode} value={mode}>
                 {t(`proxies.page.modes.${mode}`)}
-              </Button>
+              </ToggleButton>
             ))}
-          </ButtonGroup>
+          </ToggleButtonGroup>
 
           <Button
             size="small"
             variant={isChainMode ? 'contained' : 'outlined'}
             onClick={onToggleChainMode}
-            sx={{ ml: 1 }}
+            sx={{
+              '& .MuiButton-startIcon': {
+                display: { xs: 'none', sm: 'inline-flex' },
+              },
+            }}
             startIcon={
               isChainMode ? (
                 <LanRounded fontSize="small" />

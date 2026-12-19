@@ -3,12 +3,10 @@ import {
   Alert,
   Box,
   Button,
-  FormControl,
   List,
   ListItem,
   ListItemText,
   MenuItem,
-  Select,
   styled,
   TextField,
   Typography,
@@ -42,6 +40,8 @@ import type { MonacoEditorInstance } from '@/types/monaco'
 import { MONACO_FONT_FAMILY } from '@/utils/font-family'
 
 import { useSettingDialog } from '../settings-search-context'
+
+import { SettingSelect } from './setting-select'
 
 const Item = styled(ListItem)(() => ({
   padding: '5px 2px',
@@ -711,15 +711,14 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
             <ListItemText
               primary={t('settings.modals.dns.fields.enhancedMode')}
             />
-            <FormControl size="small" sx={{ width: 150 }}>
-              <Select
-                value={values.enhancedMode}
-                onChange={handleChange('enhancedMode')}
-              >
-                <MenuItem value="fake-ip">fake-ip</MenuItem>
-                <MenuItem value="redir-host">redir-host</MenuItem>
-              </Select>
-            </FormControl>
+            <SettingSelect
+              label={t('settings.modals.dns.fields.enhancedMode')}
+              value={values.enhancedMode}
+              onChange={handleChange('enhancedMode')}
+            >
+              <MenuItem value="fake-ip">fake-ip</MenuItem>
+              <MenuItem value="redir-host">redir-host</MenuItem>
+            </SettingSelect>
           </Item>
 
           <Item data-setting-target="settings.modals.dns.fields.fakeIpRange">
@@ -756,15 +755,14 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
             <ListItemText
               primary={t('settings.modals.dns.fields.fakeIpFilterMode')}
             />
-            <FormControl size="small" sx={{ width: 150 }}>
-              <Select
-                value={values.fakeIpFilterMode}
-                onChange={handleChange('fakeIpFilterMode')}
-              >
-                <MenuItem value="blacklist">blacklist</MenuItem>
-                <MenuItem value="whitelist">whitelist</MenuItem>
-              </Select>
-            </FormControl>
+            <SettingSelect
+              label={t('settings.modals.dns.fields.fakeIpFilterMode')}
+              value={values.fakeIpFilterMode}
+              onChange={handleChange('fakeIpFilterMode')}
+            >
+              <MenuItem value="blacklist">blacklist</MenuItem>
+              <MenuItem value="whitelist">whitelist</MenuItem>
+            </SettingSelect>
           </Item>
 
           <Item data-setting-target="settings.modals.dns.fields.ipv6.label">

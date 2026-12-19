@@ -1,5 +1,5 @@
 import { ContentCopyRounded } from '@mui/icons-material'
-import { Button, Input, MenuItem, Select } from '@mui/material'
+import { Button, Input, MenuItem } from '@mui/material'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -20,6 +20,7 @@ import { HotkeyViewer } from './mods/hotkey-viewer'
 import { LayoutViewer } from './mods/layout-viewer'
 import { MiscViewer } from './mods/misc-viewer'
 import { SettingItem, SettingList } from './mods/setting-comp'
+import { SettingSelect } from './mods/setting-select'
 import { ThemeModeSwitch } from './mods/theme-mode-switch'
 import { ThemeViewer } from './mods/theme-viewer'
 
@@ -109,13 +110,15 @@ const SettingVergeBasic = ({ onError }: Props) => {
           onChange={(e) => onChangeData({ language: e })}
           onGuard={(e) => patchVerge({ language: e })}
         >
-          <Select size="small" sx={{ width: 110, '> div': { py: '7.5px' } }}>
+          <SettingSelect
+            label={t('settings.components.verge.basic.fields.language')}
+          >
             {languageOptions.map(({ code, label }) => (
               <MenuItem key={code} value={code}>
                 {label}
               </MenuItem>
             ))}
-          </Select>
+          </SettingSelect>
         </GuardState>
       </SettingItem>
 
@@ -145,7 +148,9 @@ const SettingVergeBasic = ({ onError }: Props) => {
             onChange={(e) => onChangeData({ tray_event: e })}
             onGuard={(e) => patchVerge({ tray_event: e })}
           >
-            <Select size="small" sx={{ width: 140, '> div': { py: '7.5px' } }}>
+            <SettingSelect
+              label={t('settings.components.verge.basic.fields.trayClickEvent')}
+            >
               <MenuItem value="main_window">
                 {t(
                   'settings.components.verge.basic.trayOptions.showMainWindow',
@@ -163,7 +168,7 @@ const SettingVergeBasic = ({ onError }: Props) => {
               <MenuItem value="disable">
                 {t('settings.components.verge.basic.trayOptions.disable')}
               </MenuItem>
-            </Select>
+            </SettingSelect>
           </GuardState>
         </SettingItem>
       )}
@@ -182,13 +187,15 @@ const SettingVergeBasic = ({ onError }: Props) => {
           onChange={(e) => onChangeData({ env_type: e })}
           onGuard={(e) => patchVerge({ env_type: e })}
         >
-          <Select size="small" sx={{ width: 140, '> div': { py: '7.5px' } }}>
+          <SettingSelect
+            label={t('settings.components.verge.basic.fields.copyEnvType')}
+          >
             <MenuItem value="bash">Bash</MenuItem>
             <MenuItem value="fish">Fish</MenuItem>
             <MenuItem value="nushell">Nushell</MenuItem>
             <MenuItem value="cmd">CMD</MenuItem>
             <MenuItem value="powershell">PowerShell</MenuItem>
-          </Select>
+          </SettingSelect>
         </GuardState>
       </SettingItem>
 
@@ -203,7 +210,9 @@ const SettingVergeBasic = ({ onError }: Props) => {
           onChange={(e) => onChangeData({ start_page: e })}
           onGuard={(e) => patchVerge({ start_page: e })}
         >
-          <Select size="small" sx={{ width: 140, '> div': { py: '7.5px' } }}>
+          <SettingSelect
+            label={t('settings.components.verge.basic.fields.startPage')}
+          >
             {Object.values(navigationItems).map((page) => {
               return (
                 <MenuItem key={page.path} value={page.path}>
@@ -211,7 +220,7 @@ const SettingVergeBasic = ({ onError }: Props) => {
                 </MenuItem>
               )
             })}
-          </Select>
+          </SettingSelect>
         </GuardState>
       </SettingItem>
 
@@ -230,7 +239,15 @@ const SettingVergeBasic = ({ onError }: Props) => {
             value={startup_script}
             disabled
             disableUnderline
-            sx={{ width: 230 }}
+            sx={{
+              width: 230,
+              maxWidth: '65%',
+              fontSize: 14,
+              '& input': { textAlign: 'end', textOverflow: 'ellipsis' },
+              '& .MuiButton-root': { minWidth: 0, flexShrink: 0, py: 0.5 },
+              '& .MuiButton-root:last-child': { mr: -1 },
+            }}
+            title={startup_script || undefined}
             endAdornment={
               <>
                 <Button

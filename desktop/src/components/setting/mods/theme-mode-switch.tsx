@@ -1,4 +1,4 @@
-import { Button, ButtonGroup } from '@mui/material'
+import { ToggleButton, ToggleButtonGroup } from '@mui/material'
 import { useTranslation } from 'react-i18next'
 
 type ThemeValue = IVergeConfig['theme_mode']
@@ -15,17 +15,20 @@ export const ThemeModeSwitch = (props: Props) => {
   const modes = ['light', 'dark', 'system'] as const
 
   return (
-    <ButtonGroup size="small" sx={{ my: '4px' }}>
+    <ToggleButtonGroup
+      exclusive
+      aria-label={t('settings.components.verge.basic.fields.themeMode')}
+      value={value}
+      sx={{ maxWidth: '70%' }}
+      onChange={(_, next: ThemeValue | null) => {
+        if (next !== null) onChange?.(next)
+      }}
+    >
       {modes.map((mode) => (
-        <Button
-          key={mode}
-          variant={mode === value ? 'contained' : 'outlined'}
-          onClick={() => onChange?.(mode)}
-          sx={{ textTransform: 'capitalize' }}
-        >
+        <ToggleButton key={mode} value={mode}>
           {t(`settings.sections.appearance.${mode}`)}
-        </Button>
+        </ToggleButton>
       ))}
-    </ButtonGroup>
+    </ToggleButtonGroup>
   )
 }

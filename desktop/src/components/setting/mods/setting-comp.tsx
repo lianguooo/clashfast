@@ -32,9 +32,12 @@ export const SettingItem: React.FC<ItemProps> = ({
   const clickable = !!onClick
 
   const primary = (
-    <Box sx={{ display: 'flex', alignItems: 'center', fontSize: '14px' }}>
+    <Box
+      component="span"
+      sx={{ display: 'flex', alignItems: 'center', fontSize: 14 }}
+    >
       <span>{label}</span>
-      {extra ? extra : null}
+      {extra}
     </Box>
   )
 
@@ -51,9 +54,15 @@ export const SettingItem: React.FC<ItemProps> = ({
   }
 
   return clickable ? (
-    <ListItem data-setting-target={searchTarget} disablePadding>
-      <ListItemButton onClick={handleClick} disabled={isLoading}>
+    <ListItem disablePadding>
+      <ListItemButton
+        data-setting-target={searchTarget}
+        className="settings-row"
+        onClick={handleClick}
+        disabled={isLoading}
+      >
         <ListItemText primary={primary} secondary={secondary} />
+        {children}
         {isLoading ? (
           <CircularProgress color="inherit" size={20} />
         ) : (
@@ -64,11 +73,8 @@ export const SettingItem: React.FC<ItemProps> = ({
   ) : (
     <ListItem
       data-setting-target={searchTarget}
-      sx={{
-        pt: '5px',
-        pb: '5px',
-        '&:hover': { bgcolor: 'action.hover' },
-      }}
+      className="settings-row"
+      disablePadding
     >
       <ListItemText primary={primary} secondary={secondary} />
       {children}

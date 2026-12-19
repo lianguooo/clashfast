@@ -8,7 +8,6 @@ import {
   ListItemButton,
   IconButton,
   TextField,
-  Select,
   MenuItem,
 } from '@mui/material'
 import { forwardRef, useMemo, useRef, useState } from 'react'
@@ -35,6 +34,8 @@ import {
 } from '@/utils/network'
 
 import { useSettingDialog } from '../settings-search-context'
+
+import { SettingSelect } from './setting-select'
 
 interface TunnelsViewerRef {
   open: () => void
@@ -367,9 +368,10 @@ export const TunnelsViewer = forwardRef<TunnelsViewerRef>((_, ref) => {
                     'settings.sections.clash.form.fields.tunnels.protocols',
                   )}
                 />
-                <Select
-                  size="small"
-                  sx={{ width: 200, '> div': { py: '7.5px' } }}
+                <SettingSelect
+                  label={t(
+                    'settings.sections.clash.form.fields.tunnels.protocols',
+                  )}
                   value={values.network}
                   onChange={(e) =>
                     setValues((v) => ({
@@ -381,7 +383,7 @@ export const TunnelsViewer = forwardRef<TunnelsViewerRef>((_, ref) => {
                   <MenuItem value="tcp">TCP</MenuItem>
                   <MenuItem value="udp">UDP</MenuItem>
                   <MenuItem value="tcp+udp">TCP + UDP</MenuItem>
-                </Select>
+                </SettingSelect>
               </ListItem>
 
               {/* 本地监听地址 */}
@@ -496,9 +498,10 @@ export const TunnelsViewer = forwardRef<TunnelsViewerRef>((_, ref) => {
                     </>
                   }
                 />
-                <Select
-                  size="small"
-                  sx={{ width: 200, '> div': { py: '7.5px' } }}
+                <SettingSelect
+                  label={t(
+                    'settings.sections.clash.form.fields.tunnels.proxyGroup',
+                  )}
                   value={effectiveGroup}
                   displayEmpty
                   onChange={(e) => {
@@ -536,7 +539,7 @@ export const TunnelsViewer = forwardRef<TunnelsViewerRef>((_, ref) => {
                       {name}
                     </MenuItem>
                   ))}
-                </Select>
+                </SettingSelect>
               </ListItem>
 
               {/* 代理节点 */}
@@ -561,9 +564,10 @@ export const TunnelsViewer = forwardRef<TunnelsViewerRef>((_, ref) => {
                     </>
                   }
                 />
-                <Select
-                  size="small"
-                  sx={{ width: 200, '> div': { py: '7.5px' } }}
+                <SettingSelect
+                  label={t(
+                    'settings.sections.clash.form.fields.tunnels.proxyNode',
+                  )}
                   value={selectedProxyToken}
                   displayEmpty
                   onChange={(e) => {
@@ -599,7 +603,7 @@ export const TunnelsViewer = forwardRef<TunnelsViewerRef>((_, ref) => {
                       {member.ref.name}
                     </MenuItem>
                   ))}
-                </Select>
+                </SettingSelect>
               </ListItem>
 
               {/* 添加按钮 */}

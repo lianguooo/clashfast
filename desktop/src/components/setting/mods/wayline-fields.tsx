@@ -6,14 +6,12 @@ import {
   FolderOpenRounded,
 } from '@mui/icons-material'
 import {
-  Alert,
   Autocomplete,
   Box,
   Button,
   Divider,
   IconButton,
   Stack,
-  Switch,
   TextField,
   Typography,
 } from '@mui/material'
@@ -22,6 +20,7 @@ import { useLockFn } from 'ahooks'
 import { nanoid } from 'nanoid'
 import { useState } from 'react'
 
+import { Switch } from '@/components/base/base-switch'
 import { useVisibility } from '@/hooks/use-visibility'
 import { openClashfastPlugin, type WaylineSnapshot } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
@@ -109,64 +108,14 @@ export function BrowserSetup() {
     }
   })
   return (
-    <Stack spacing={2} sx={{ py: 0.5 }}>
-      <Box>
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ alignItems: 'center', justifyContent: 'space-between' }}
-        >
-          <Typography variant="subtitle2">安装 clashfastplugin</Typography>
-          <Button
-            variant="contained"
-            size="small"
-            startIcon={<FolderOpenRounded />}
-            loading={opening}
-            onClick={openDirectory}
-            sx={{ flexShrink: 0 }}
-          >
-            打开扩展目录
-          </Button>
-        </Stack>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          在 Chrome 打开{' '}
-          <Box
-            component="code"
-            sx={{ userSelect: 'text', color: 'text.primary' }}
-          >
-            chrome://extensions
-          </Box>
-          ，开启“开发者模式”，点击“加载已解压的扩展程序”，选择刚打开的目录。
-        </Typography>
-      </Box>
-      <Divider />
-      <Box>
-        <Typography variant="subtitle2" sx={{ mb: 1 }}>
-          在 Chrome 中选择节点
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          插件自动列出当前配置中的全部代理节点，包括静态节点和动态订阅节点。安装、查看列表和切换模式时，插件默认不接管浏览器。
-        </Typography>
-        <Box
-          component="ul"
-          sx={{
-            m: 0,
-            mt: 1,
-            pl: 2.5,
-            typography: 'body2',
-            '& li + li': { mt: 0.75 },
-          }}
-        >
-          <li>
-            选择“全局代理”或“智能分流”，点击节点后才接管当前 Chrome 个人资料。
-          </li>
-          <li>选择“跟随系统”后，点击连接才会生效。</li>
-          <li>
-            点击断开，恢复原有的代理和 WebRTC 设置。其他个人资料不受影响。
-          </li>
-        </Box>
-      </Box>
-    </Stack>
+    <Button
+      variant="contained"
+      startIcon={<FolderOpenRounded />}
+      loading={opening}
+      onClick={openDirectory}
+    >
+      打开扩展目录
+    </Button>
   )
 }
 
@@ -199,104 +148,100 @@ export function AppFields({ draft, source, issue, change }: FieldsProps) {
   })
   return (
     <Stack spacing={2}>
-      <Typography variant="body2" color="text.secondary">
-        请启用 TUN 并切换到规则模式。新连接从上到下匹配，未命中时使用普通规则。
-        {windows
-          ? '填写完整的 .exe 路径。'
-          : '选择 .app 应用包时，包内辅助进程也会匹配。'}
-      </Typography>
-      {apps.length === 0 && (
-        <Alert severity="info">
-          还没有应用规则。添加后可分别指定节点、策略组、直连或拒绝。
-        </Alert>
-      )}
       {apps.map(({ key, path, enabled, target }, index) => (
-        <Stack key={key} spacing={1.25}>
+        <Stack key={key} spacing={2}>
           {index > 0 && <Divider />}
-          <Stack direction="row" sx={{ alignItems: 'center' }}>
+          <Stack
+            direction="row"
+            sx={{ gap: 1, alignItems: { xs: 'center', sm: 'flex-start' } }}
+          >
             <Switch
               size="small"
+              sx={{ mt: { sm: '9px' } }}
               checked={enabled}
               onChange={(_, next) => edit(key, { enabled: next })}
               slotProps={{ input: { 'aria-label': `启用规则 ${index + 1}` } }}
             />
-            <Typography
-              variant="body2"
-              color={enabled ? 'text.primary' : 'text.secondary'}
-              sx={{ ml: 0.5, flexGrow: 1 }}
-            >
-              规则 {index + 1} · {enabled ? '已启用' : '已停用'}
-            </Typography>
-            <IconButton
-              aria-label={`上移规则 ${index + 1}`}
-              title="上移"
-              disabled={!index}
-              onClick={() => move(index, -1)}
-            >
-              <ArrowUpwardRounded fontSize="small" />
-            </IconButton>
-            <IconButton
-              aria-label={`下移规则 ${index + 1}`}
-              title="下移"
-              disabled={index === apps.length - 1}
-              onClick={() => move(index, 1)}
-            >
-              <ArrowDownwardRounded fontSize="small" />
-            </IconButton>
-            <IconButton
-              aria-label={`删除规则 ${index + 1}`}
-              title="删除"
-              onClick={() =>
-                change({ apps: apps.filter((item) => item.key !== key) })
-              }
-            >
-              <DeleteOutlineRounded fontSize="small" />
-            </IconButton>
-          </Stack>
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 1.25,
-              gridTemplateColumns: {
-                xs: 'auto',
-                sm: 'minmax(0, 3fr) minmax(0, 2fr)',
-              },
-            }}
-          >
-            <TextField
-              size="small"
-              id={key}
-              label="应用路径"
-              value={path}
-              placeholder={
-                windows ? 'C:\\Apps\\Example.exe' : '/Applications/Example.app'
-              }
-              onChange={(event) => edit(key, { path: event.target.value })}
-              {...fieldError(issue, key)}
-              slotProps={{
-                input: {
-                  endAdornment: (
-                    <IconButton
-                      size="small"
-                      title="选择应用"
-                      aria-label="选择应用"
-                      onClick={() => choose(key)}
-                    >
-                      <FolderOpenRounded fontSize="small" />
-                    </IconButton>
-                  ),
+            <Box
+              sx={{
+                display: 'grid',
+                minWidth: 0,
+                flex: 1,
+                gap: 1.5,
+                '& .MuiInputBase-root': { fontSize: 14 },
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'minmax(0, 1fr) 44%',
                 },
               }}
-            />
-            <Destination
-              id={key + '-target'}
-              label="分流策略"
-              value={target}
-              options={targets}
-              issue={issue}
-              onChange={(next) => edit(key, { target: next })}
-            />
-          </Box>
+            >
+              <TextField
+                size="small"
+                id={key}
+                label="应用路径"
+                value={path}
+                placeholder={
+                  windows
+                    ? 'C:\\Apps\\Example.exe'
+                    : '/Applications/Example.app'
+                }
+                onChange={(event) => edit(key, { path: event.target.value })}
+                {...fieldError(issue, key)}
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <IconButton
+                        size="small"
+                        title="选择应用"
+                        aria-label="选择应用"
+                        onClick={() => choose(key)}
+                      >
+                        <FolderOpenRounded fontSize="small" />
+                      </IconButton>
+                    ),
+                  },
+                }}
+              />
+              <Destination
+                id={key + '-target'}
+                label="分流策略"
+                value={target}
+                options={targets}
+                issue={issue}
+                onChange={(next) => edit(key, { target: next })}
+              />
+            </Box>
+            <Stack direction="row" sx={{ mt: { sm: '5px' } }}>
+              <IconButton
+                size="small"
+                aria-label={`上移规则 ${index + 1}`}
+                title="上移"
+                disabled={!index}
+                onClick={() => move(index, -1)}
+              >
+                <ArrowUpwardRounded fontSize="small" />
+              </IconButton>
+              <IconButton
+                size="small"
+                aria-label={`下移规则 ${index + 1}`}
+                title="下移"
+                disabled={index === apps.length - 1}
+                onClick={() => move(index, 1)}
+              >
+                <ArrowDownwardRounded fontSize="small" />
+              </IconButton>
+              <IconButton
+                size="small"
+                aria-label={`删除规则 ${index + 1}`}
+                title="删除"
+                onClick={() =>
+                  change({ apps: apps.filter((item) => item.key !== key) })
+                }
+              >
+                <DeleteOutlineRounded fontSize="small" />
+              </IconButton>
+            </Stack>
+          </Stack>
         </Stack>
       ))}
       <Box>

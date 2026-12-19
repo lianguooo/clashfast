@@ -1,4 +1,5 @@
-import { Button, ButtonGroup } from '@mui/material'
+import { ToggleButton, ToggleButtonGroup } from '@mui/material'
+import { useTranslation } from 'react-i18next'
 
 interface Props {
   value?: string
@@ -8,36 +9,20 @@ interface Props {
 export const DnsModeSwitch = (props: Props) => {
   const { value, onChange } = props
 
+  const { t } = useTranslation()
   return (
-    <ButtonGroup size="small" sx={{ my: '4px' }}>
-      <Button
-        variant={!value ? 'contained' : 'outlined'}
-        onClick={() => onChange?.('')}
-        sx={{ textTransform: 'capitalize' }}
-      >
-        Auto
-      </Button>
-      <Button
-        variant={value === 'disabled' ? 'contained' : 'outlined'}
-        onClick={() => onChange?.('disabled')}
-        sx={{ textTransform: 'capitalize' }}
-      >
-        Disabled
-      </Button>
-      <Button
-        variant={value === 'native' ? 'contained' : 'outlined'}
-        onClick={() => onChange?.('native')}
-        sx={{ textTransform: 'capitalize' }}
-      >
-        Native
-      </Button>
-      <Button
-        variant={value === 'hijack' ? 'contained' : 'outlined'}
-        onClick={() => onChange?.('hijack')}
-        sx={{ textTransform: 'capitalize' }}
-      >
-        Hijack
-      </Button>
-    </ButtonGroup>
+    <ToggleButtonGroup
+      exclusive
+      aria-label={t('settings.modals.tun.fields.dnsMode')}
+      value={value ?? ''}
+      onChange={(_, next: string | null) => {
+        if (next !== null) onChange?.(next)
+      }}
+    >
+      <ToggleButton value="">Auto</ToggleButton>
+      <ToggleButton value="disabled">Disabled</ToggleButton>
+      <ToggleButton value="native">Native</ToggleButton>
+      <ToggleButton value="hijack">Hijack</ToggleButton>
+    </ToggleButtonGroup>
   )
 }

@@ -347,8 +347,7 @@ export const BackupHistoryViewer = ({
                 onSourceChange(val as BackupSource)
                 onPageChange(0)
               }}
-              textColor="primary"
-              indicatorColor="primary"
+              aria-label={t('settings.modals.backup.history.title')}
             >
               <Tab
                 value="local"

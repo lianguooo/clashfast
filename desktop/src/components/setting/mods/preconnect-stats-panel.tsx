@@ -69,7 +69,7 @@ export function PreconnectStatsPanel() {
           aria-label="各节点预连接统计"
           sx={{
             '& .MuiTableCell-root': { px: 1, whiteSpace: 'nowrap' },
-            '& .MuiTableCell-alignRight': { width: '1%' },
+            '& .MuiTableCell-alignRight': { width: '12.5%' },
           }}
         >
           <TableHead>

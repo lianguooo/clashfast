@@ -1,19 +1,19 @@
-import { Select, SelectProps, styled } from '@mui/material'
+import { Select, type SelectProps } from '@mui/material'
 
-export const BaseStyledSelect = styled((props: SelectProps<string>) => {
+export const BaseStyledSelect = (props: SelectProps<string>) => {
   return (
     <Select
       size="small"
       autoComplete="new-password"
       sx={{
         width: 120,
-        height: 33.375,
-        mr: 1,
-        '[role="button"]': { py: 0.65 },
+        height: 34,
+        bgcolor: 'var(--inset-color)',
+        borderRadius: '9px',
+        fontSize: 14,
+        '&:not(.Mui-focused) .MuiOutlinedInput-notchedOutline': { border: 0 },
       }}
       {...props}
     />
   )
-})(({ theme }) => ({
-  background: theme.palette.mode === 'light' ? '#fff' : undefined,
-}))
+}

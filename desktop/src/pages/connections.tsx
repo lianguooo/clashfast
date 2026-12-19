@@ -7,10 +7,11 @@ import {
 import {
   Box,
   Button,
-  ButtonGroup,
   Fab,
   IconButton,
   MenuItem,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Zoom,
 } from '@mui/material'
@@ -199,13 +200,32 @@ const ConnectionsPage = () => {
         minHeight: 0,
       }}
       header={
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <Box sx={{ mx: 1 }}>
-            {t('shared.labels.downloaded')}:{' '}
-            {parseTraffic(traffic?.downTotal || 0)}
-          </Box>
-          <Box sx={{ mx: 1 }}>
-            {t('shared.labels.uploaded')}: {parseTraffic(traffic?.upTotal || 0)}
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            flexWrap: 'wrap',
+            gap: { xs: 1, sm: 2 },
+          }}
+        >
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: { xs: 'column', md: 'row' },
+              gap: { xs: 0, md: 4 },
+              fontSize: { xs: 12, sm: 14 },
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>
+              {t('shared.labels.downloaded')}:{' '}
+              {parseTraffic(traffic?.downTotal || 0)}
+            </span>
+            <span>
+              {t('shared.labels.uploaded')}:{' '}
+              {parseTraffic(traffic?.upTotal || 0)}
+            </span>
           </Box>
           <IconButton
             color="inherit"
@@ -239,6 +259,7 @@ const ConnectionsPage = () => {
           mx: '10px',
           minHeight: '36px',
           display: 'flex',
+          flexWrap: 'wrap',
           alignItems: 'center',
           gap: 1,
           userSelect: 'text',
@@ -247,24 +268,24 @@ const ConnectionsPage = () => {
           zIndex: 2,
         }}
       >
-        <ButtonGroup sx={{ mr: 1, flexBasis: 'content' }}>
-          <Button
-            size="small"
-            variant={connectionsType === 'active' ? 'contained' : 'outlined'}
-            onClick={() => selectConnectionsType('active')}
-          >
+        <ToggleButtonGroup
+          exclusive
+          value={connectionsType}
+          aria-label={t('connections.page.title')}
+          onChange={(_, next: 'active' | 'closed' | null) => {
+            if (next) selectConnectionsType(next)
+          }}
+          sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+        >
+          <ToggleButton value="active">
             {t('connections.components.actions.active')}{' '}
             {connections?.activeConnections.length}
-          </Button>
-          <Button
-            size="small"
-            variant={connectionsType === 'closed' ? 'contained' : 'outlined'}
-            onClick={() => selectConnectionsType('closed')}
-          >
+          </ToggleButton>
+          <ToggleButton value="closed">
             {t('connections.components.actions.closed')}{' '}
             {connections?.closedConnections.length}
-          </Button>
-        </ButtonGroup>
+          </ToggleButton>
+        </ToggleButtonGroup>
         {!isTableLayout && (
           <BaseStyledSelect
             value={curOrderOpt}
@@ -297,7 +318,8 @@ const ConnectionsPage = () => {
         </BaseStyledSelect>
         <Box
           sx={{
-            flex: 1,
+            flex: '1 1 200px',
+            minWidth: 0,
             display: 'flex',
             alignItems: 'center',
             '& > *': {
